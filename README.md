@@ -59,15 +59,16 @@ heroImage: '../../assets/blog-placeholder-1.jpg'   # 可选封面
 
 之后每次 `git push`，Cloudflare 都会自动重新构建部署。
 
-## 推到 GitHub
+## 代码仓库
+
+远程仓库已经配置好：<https://github.com/weather20221220/yaoxi>
+
+以后改完内容只需要：
 
 ```bash
-git init
 git add .
-git commit -m "init"
-git branch -M main
-git remote add origin https://github.com/<你的用户名>/<仓库名>.git
-git push -u origin main
+git commit -m "更新内容"
+git push
 ```
 
 ## 两个人一起编辑
