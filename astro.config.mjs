@@ -6,9 +6,8 @@ import { defineConfig, fontProviders } from 'astro/config';
 
 // https://astro.build/config
 export default defineConfig({
-	// 部署到 Cloudflare Pages 后，改成你的实际地址
-	// 如果绑定了自己的域名，就填 'https://yourdomain.com'
-	site: 'https://yaoxi.pages.dev',
+	// 线上的实际地址，改了自定义域名后记得同步修改
+	site: 'https://yaoxi.571943132.workers.dev',
 	integrations: [mdx(), sitemap()],
 	fonts: [
 		{

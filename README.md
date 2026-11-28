@@ -1,6 +1,8 @@
 # 瑶席
 
-用 [Astro](https://astro.build) 搭建的静态站点：文章 + 相册，双人协作维护，零成本托管在 Cloudflare Pages。
+用 [Astro](https://astro.build) 搭建的静态站点：文章 + 相册，双人协作维护，零成本托管在 Cloudflare。
+
+线上地址：<https://yaoxi.571943132.workers.dev>
 
 ## 本地运行
 
