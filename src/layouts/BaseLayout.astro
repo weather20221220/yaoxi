@@ -7,7 +7,7 @@ import Header from '../components/Header.astro';
 interface Props {
 	title: string;
 	description: string;
-	image?: ImageMetadata;
+	image?: string | ImageMetadata;
 	/** 宽版布局，用于文章列表和相册 */
 	wide?: boolean;
 }

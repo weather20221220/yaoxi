@@ -1,0 +1,47 @@
+backend:
+  name: github
+  repo: weather20221220/yaoxi
+  branch: main
+  base_url: https://yaoxi-oauth.571943132.workers.dev
+  auth_endpoint: auth
+
+media_folder: 'public/uploads'
+public_folder: '/uploads'
+
+collections:
+  - name: blog
+    label: 文章
+    label_singular: 文章
+    folder: src/content/blog
+    create: true
+    slug: '{{year}}{{month}}{{day}}-{{hour}}{{minute}}'
+    sortable_fields: [pubDate, title]
+    fields:
+      - {
+          label: 标题,
+          name: title,
+          widget: string,
+          hint: 显示在列表和文章顶部,
+        }
+      - {
+          label: 摘要,
+          name: description,
+          widget: text,
+          hint: 一句话说明，显示在文章列表和搜索结果里,
+        }
+      - {
+          label: 发布日期,
+          name: pubDate,
+          widget: datetime,
+          date_format: YYYY-MM-DD,
+          time_format: false,
+          format: YYYY-MM-DD,
+        }
+      - {
+          label: 封面图,
+          name: heroImage,
+          widget: image,
+          required: false,
+          hint: 可以不上传,
+        }
+      - { label: 正文, name: body, widget: markdown }

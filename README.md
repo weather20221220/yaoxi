@@ -81,6 +81,45 @@ git push
 
 不想让对方碰命令行的话，可以在 GitHub 网页上直接编辑 Markdown 文件，效果一样。
 
+## 网页后台（Decap CMS）
+
+配置好之后访问 `https://yaoxi.571943132.workers.dev/admin/`，用 GitHub 账号登录，就能在网页表单里写文章、传图片。
+
+需要一次性配置登录中转，分三步：
+
+### 1. 创建 GitHub OAuth App
+
+打开 <https://github.com/settings/developers> → **OAuth Apps** → **New OAuth App**：
+
+| 字段 | 值 |
+| --- | --- |
+| Application name | `yaoxi-cms` |
+| Homepage URL | `https://yaoxi.571943132.workers.dev` |
+| Authorization callback URL | `https://yaoxi-oauth.571943132.workers.dev/callback` |
+
+点 **Register application**，记下 **Client ID**，再点 **Generate a new client secret** 生成密钥（只显示一次，马上复制）。
+
+### 2. 部署登录中转 Worker
+
+1. Cloudflare 控制台 → **Workers & Pages** → **Create** → **Worker**，名字填 `yaoxi-oauth`
+2. 把 `oauth-worker/worker.js` 的全部内容粘贴进去，**Deploy**
+3. 进这个 Worker 的 **Settings** → **Variables and Secrets**，添加两个：
+
+   | 名称 | 值 | 类型 |
+   | --- | --- | --- |
+   | `GITHUB_CLIENT_ID` | 上一步的 Client ID | Text |
+   | `GITHUB_CLIENT_SECRET` | 上一步的 Client Secret | Secret |
+
+4. 再 **Deploy** 一次让变量生效
+
+### 3. 登录使用
+
+打开 `https://yaoxi.571943132.workers.dev/admin/`，点 **Login with GitHub** 授权即可。
+
+第二个人要能登录，必须先在仓库 **Settings → Collaborators** 里被邀请并接受邀请。
+
+上传的图片会存到 `public/uploads/`，正文里自动插入 `/uploads/xxx.jpg`。
+
 ## 免费额度说明
 
 - Cloudflare Pages：静态请求和带宽不限量，每月 500 次构建（个人站足够）

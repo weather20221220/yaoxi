@@ -1,5 +1,4 @@
 ---
-import { Image } from 'astro:assets';
 import { getCollection } from 'astro:content';
 import FormattedDate from '../../components/FormattedDate.astro';
 import BaseLayout from '../../layouts/BaseLayout.astro';
@@ -23,7 +22,7 @@ const posts = (await getCollection('blog')).sort(
 					<li>
 						<a href={`/blog/${post.id}/`}>
 							{post.data.heroImage && (
-								<Image width={640} height={320} src={post.data.heroImage} alt="" />
+								<img src={post.data.heroImage} alt="" width="640" height="320" loading="lazy" />
 							)}
 							<h2>{post.data.title}</h2>
 							<p class="desc">{post.data.description}</p>

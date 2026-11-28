@@ -2,7 +2,7 @@
 title: '开始记录'
 description: '这个站点的第一篇文章，先把位置占上。'
 pubDate: '2026-11-28'
-heroImage: '../../assets/blog-placeholder-1.jpg'
+heroImage: '/uploads/example.jpg'
 ---
 
 这里是正文。用 Markdown 写就行：**加粗**、*斜体*、[链接](https://astro.build)、列表、代码块都支持。
