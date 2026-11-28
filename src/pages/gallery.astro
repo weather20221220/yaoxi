@@ -1,0 +1,83 @@
+---
+import type { ImageMetadata } from 'astro';
+import { Image } from 'astro:assets';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { SITE_TITLE } from '../consts';
+
+const modules = import.meta.glob('../assets/gallery/*.{jpg,jpeg,png,webp,avif}', {
+	eager: true,
+	import: 'default',
+}) as Record<string, ImageMetadata>;
+
+const images = Object.entries(modules)
+	.sort(([a], [b]) => a.localeCompare(b))
+	.map(([path, src]) => ({
+		src,
+		name: path.split('/').pop()?.replace(/\.[^.]+$/, '') ?? '',
+	}));
+---
+
+<BaseLayout title={`相册 · ${SITE_TITLE}`} description="照片记录" wide>
+	<h1>相册</h1>
+	{
+		images.length === 0 ? (
+			<div class="empty">
+				<p>还没有照片。</p>
+				<p>
+					把图片放进 <code>src/assets/gallery/</code> 目录，提交后网站会自动重新构建，照片就出现在这里。
+				</p>
+			</div>
+		) : (
+			<ul class="gallery">
+				{images.map(({ src, name }) => (
+					<li>
+						<a href={src.src} target="_blank" rel="noopener">
+							<Image
+								src={src}
+								alt={name}
+								widths={[320, 640]}
+								sizes="(max-width: 720px) 45vw, 280px"
+								loading="lazy"
+							/>
+						</a>
+					</li>
+				))}
+			</ul>
+		)
+	}
+</BaseLayout>
+
+<style>
+	h1 {
+		margin-bottom: 1em;
+	}
+	.gallery {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+		gap: 1rem;
+		list-style: none;
+		margin: 0;
+		padding: 0;
+	}
+	.gallery a {
+		display: block;
+		overflow: hidden;
+		border-radius: 10px;
+		background: rgb(var(--gray-light));
+	}
+	.gallery img {
+		display: block;
+		width: 100%;
+		aspect-ratio: 1 / 1;
+		object-fit: cover;
+		border-radius: 10px;
+		transition: transform 0.25s ease;
+	}
+	.gallery a:hover img {
+		transform: scale(1.03);
+	}
+	.empty {
+		padding: 3em 0;
+		color: rgb(var(--gray));
+	}
+</style>

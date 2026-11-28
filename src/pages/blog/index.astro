@@ -1,0 +1,80 @@
+---
+import { Image } from 'astro:assets';
+import { getCollection } from 'astro:content';
+import FormattedDate from '../../components/FormattedDate.astro';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { SITE_DESCRIPTION, SITE_TITLE } from '../../consts';
+
+const posts = (await getCollection('blog')).sort(
+	(a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf(),
+);
+---
+
+<BaseLayout title={`文章 · ${SITE_TITLE}`} description={SITE_DESCRIPTION} wide>
+	<h1>文章</h1>
+	{
+		posts.length === 0 ? (
+			<p>
+				还没有文章。在 <code>src/content/blog/</code> 里新建一个 <code>.md</code> 文件就会出现在这里。
+			</p>
+		) : (
+			<ul class="post-grid">
+				{posts.map((post) => (
+					<li>
+						<a href={`/blog/${post.id}/`}>
+							{post.data.heroImage && (
+								<Image width={640} height={320} src={post.data.heroImage} alt="" />
+							)}
+							<h2>{post.data.title}</h2>
+							<p class="desc">{post.data.description}</p>
+							<p class="date">
+								<FormattedDate date={post.data.pubDate} />
+							</p>
+						</a>
+					</li>
+				))}
+			</ul>
+		)
+	}
+</BaseLayout>
+
+<style>
+	h1 {
+		margin-bottom: 1em;
+	}
+	.post-grid {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+		gap: 2rem;
+		list-style: none;
+		margin: 0;
+		padding: 0;
+	}
+	.post-grid a {
+		display: block;
+		text-decoration: none;
+		color: inherit;
+	}
+	.post-grid img {
+		width: 100%;
+		border-radius: 12px;
+		margin-bottom: 0.75em;
+	}
+	.post-grid h2 {
+		font-size: 1.2em;
+		margin: 0 0 0.3em;
+	}
+	.post-grid a:hover h2 {
+		color: var(--accent);
+	}
+	.post-grid .desc {
+		margin: 0 0 0.4em;
+		font-size: 0.9em;
+		color: rgb(var(--gray-dark));
+	}
+	.post-grid .date {
+		margin: 0;
+		font-size: 0.8em;
+		color: rgb(var(--gray));
+	}
+</style>

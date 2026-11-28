@@ -1,0 +1,91 @@
+---
+import { getCollection } from 'astro:content';
+import FormattedDate from '../components/FormattedDate.astro';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { SITE_DESCRIPTION, SITE_TITLE } from '../consts';
+
+const posts = (await getCollection('blog'))
+	.sort((a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf())
+	.slice(0, 5);
+---
+
+<BaseLayout title={SITE_TITLE} description={SITE_DESCRIPTION}>
+	<section class="intro">
+		<h1>{SITE_TITLE}</h1>
+		<p>{SITE_DESCRIPTION}</p>
+	</section>
+
+	<section>
+		<h2>最新文章</h2>
+		<ul class="post-list">
+			{
+				posts.map((post) => (
+					<li>
+						<a href={`/blog/${post.id}/`}>
+							<h3>{post.data.title}</h3>
+							<p class="desc">{post.data.description}</p>
+							<p class="date">
+								<FormattedDate date={post.data.pubDate} />
+							</p>
+						</a>
+					</li>
+				))
+			}
+		</ul>
+		<p><a class="more" href="/blog/">查看全部文章 →</a></p>
+	</section>
+</BaseLayout>
+
+<style>
+	.intro {
+		padding: 2em 0 1em;
+	}
+	.intro h1 {
+		font-size: 2.4em;
+		margin-bottom: 0.2em;
+	}
+	.intro p {
+		color: rgb(var(--gray));
+		font-size: 1.05em;
+	}
+	h2 {
+		font-size: 1.4em;
+		margin-top: 2.5em;
+	}
+	.post-list {
+		list-style: none;
+		padding: 0;
+		margin: 0;
+	}
+	.post-list li {
+		border-bottom: 1px solid rgb(var(--gray-light));
+	}
+	.post-list a {
+		display: block;
+		padding: 1.2em 0;
+		text-decoration: none;
+		color: inherit;
+	}
+	.post-list h3 {
+		margin: 0 0 0.2em;
+		color: rgb(var(--black));
+		font-size: 1.25em;
+	}
+	.post-list a:hover h3 {
+		color: var(--accent);
+	}
+	.post-list .desc {
+		margin: 0 0 0.3em;
+		color: rgb(var(--gray-dark));
+		font-size: 0.95em;
+	}
+	.post-list .date {
+		margin: 0;
+		color: rgb(var(--gray));
+		font-size: 0.85em;
+	}
+	.more {
+		display: inline-block;
+		margin-top: 1.5em;
+	}
+</style>

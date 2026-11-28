@@ -1,0 +1,26 @@
+---
+import { SITE_TITLE } from '../consts';
+const today = new Date();
+---
+
+<footer>
+	<p>© {today.getFullYear()} {SITE_TITLE}</p>
+	<p class="built-with">
+		用 <a href="https://astro.build" target="_blank" rel="noopener">Astro</a> 搭建 · 托管在 Cloudflare Pages
+	</p>
+</footer>
+<style>
+	footer {
+		padding: 2em 1em 4em 1em;
+		background: linear-gradient(var(--gray-gradient)) no-repeat;
+		color: rgb(var(--gray));
+		text-align: center;
+		font-size: 0.85em;
+	}
+	footer p {
+		margin: 0.25em 0;
+	}
+	.built-with a {
+		color: rgb(var(--gray));
+	}
+</style>

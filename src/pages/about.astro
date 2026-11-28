@@ -1,0 +1,23 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { SITE_TITLE } from '../consts';
+---
+
+<BaseLayout title={`关于 · ${SITE_TITLE}`} description="关于这个网站">
+	<h1>关于</h1>
+
+	<p>这里是 {SITE_TITLE}，一个很简单的个人站点。</p>
+
+	<p>
+		内容用 Markdown 写在 <code>src/content/blog/</code> 里，照片放在
+		<code>src/assets/gallery/</code> 里，其余都是自动的。
+	</p>
+
+	<p>
+		想改这段话，直接编辑 <code>src/pages/about.astro</code>。想改站名和描述，编辑
+		<code>src/consts.ts</code>。
+	</p>
+
+	<h2>怎么联系</h2>
+	<p>把这里换成你的邮箱、社交账号，或者删掉。</p>
+</BaseLayout>
