@@ -1,0 +1,28 @@
+ ---
+  const title = '页面不存在 · 瑶序';
+  ---
+  <!doctype html>
+  <html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <style>
+      body { margin: 0; min-height: 100vh; display: grid; place-items: center;
+             font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+             background: #faf9f6; color: #333; }
+      .box { text-align: center; padding: 24px; }
+      h1 { font-size: 72px; margin: 0; letter-spacing: 2px; }
+      p { color: #666; margin: 12px 0 28px; }
+      a { display: inline-block; padding: 10px 22px; border-radius: 999px;
+          background: #333; color: #fff; text-decoration: none; }
+      a:hover { opacity: .85; }
+    </style>
+  </head>
+  <body>
+    <main class="box">
+      <h1>404</h1>
+      <p>这个页面不存在，可能已被移动或删除。</p>
+      <a href="/">返回首页</a>
+    </main>
+  </body>
