@@ -1,12 +1,6 @@
 ---
-import { getCollection } from 'astro:content';
-import FormattedDate from '../components/FormattedDate.astro';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { SITE_DESCRIPTION, SITE_TITLE } from '../consts';
-
-const posts = (await getCollection('blog'))
-	.sort((a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf())
-	.slice(0, 5);
 ---
 
 <BaseLayout title={SITE_TITLE} description={SITE_DESCRIPTION}>
@@ -15,26 +9,109 @@ const posts = (await getCollection('blog'))
 		<p>{SITE_DESCRIPTION}</p>
 	</section>
 
-	<section>
-		<h2>最新文章</h2>
-		<ul class="post-list">
-			{
-				posts.map((post) => (
-					<li>
-						<a href={`/blog/${post.id}/`}>
-							<h3>{post.data.title}</h3>
-							<p class="desc">{post.data.description}</p>
-							<p class="date">
-								<FormattedDate date={post.data.pubDate} />
-							</p>
-						</a>
-					</li>
-				))
-			}
-		</ul>
-		<p><a class="more" href="/blog/">查看全部文章 →</a></p>
+	<section id="timeline" class="timeline">
+		<p class="loading">加载中…</p>
 	</section>
 </BaseLayout>
+
+<script>
+	interface Entry {
+		id: number;
+		entry_date: string;
+		author: string;
+		title: string | null;
+		body: string;
+		photos: number[];
+	}
+
+	const container = document.getElementById('timeline');
+
+	function makeEl<K extends keyof HTMLElementTagNameMap>(
+		tag: K,
+		className?: string,
+		text?: string
+	): HTMLElementTagNameMap[K] {
+		const node = document.createElement(tag);
+		if (className) node.className = className;
+		if (text != null) node.textContent = text;
+		return node;
+	}
+
+	async function load() {
+		if (!container) return;
+		try {
+			const res = await fetch('/api/entries', { headers: { Accept: 'application/json' } });
+			if (res.status === 401) {
+				location.href = '/login';
+				return;
+			}
+			if (!res.ok) throw new Error('bad status');
+			const data = (await res.json()) as { entries: Entry[] };
+			render(data.entries);
+		} catch {
+			container.replaceChildren(makeEl('p', 'error', '加载失败，请刷新重试。'));
+		}
+	}
+
+	function render(entries: Entry[]) {
+		if (!container) return;
+		container.replaceChildren();
+
+		if (entries.length === 0) {
+			container.append(makeEl('p', 'empty', '还没有记录。点右上角「记录」写第一条吧。'));
+			return;
+		}
+
+		for (const entry of entries) {
+			const article = makeEl('article', 'entry');
+
+			const head = makeEl('div', 'entry-head');
+			const time = makeEl('time', 'entry-date', entry.entry_date);
+			time.setAttribute('datetime', entry.entry_date);
+			head.append(time, makeEl('span', 'entry-author', entry.author));
+
+			const del = makeEl('button', 'entry-del', '删除');
+			del.type = 'button';
+			del.addEventListener('click', async () => {
+				if (!confirm(`删除 ${entry.entry_date} 的这条记录？照片也会一起删除。`)) return;
+				del.disabled = true;
+				const res = await fetch(`/api/entries/${entry.id}`, { method: 'DELETE' });
+				if (res.ok) {
+					article.remove();
+				} else {
+					del.disabled = false;
+					alert('删除失败，请重试');
+				}
+			});
+			head.append(del);
+			article.append(head);
+
+			if (entry.title) article.append(makeEl('h2', 'entry-title', entry.title));
+			if (entry.body) article.append(makeEl('p', 'entry-body', entry.body));
+
+			if (entry.photos.length > 0) {
+				const grid = makeEl('div', 'entry-photos');
+				for (const photoId of entry.photos) {
+					const link = document.createElement('a');
+					link.href = `/media/${photoId}`;
+					link.target = '_blank';
+					link.rel = 'noopener';
+					const img = document.createElement('img');
+					img.src = `/media/${photoId}`;
+					img.loading = 'lazy';
+					img.alt = '';
+					link.append(img);
+					grid.append(link);
+				}
+				article.append(grid);
+			}
+
+			container.append(article);
+		}
+	}
+
+	void load();
+</script>
 
 <style>
 	.intro {
@@ -48,44 +125,84 @@ const posts = (await getCollection('blog'))
 		color: rgb(var(--gray));
 		font-size: 1.05em;
 	}
-	h2 {
-		font-size: 1.4em;
-		margin-top: 2.5em;
+	.timeline {
+		display: flex;
+		flex-direction: column;
+		gap: 2em;
+		padding-top: 1em;
 	}
-	.post-list {
-		list-style: none;
-		padding: 0;
-		margin: 0;
+	.entry {
+		border-top: 1px solid rgb(var(--gray-light));
+		padding-top: 1.6em;
 	}
-	.post-list li {
-		border-bottom: 1px solid rgb(var(--gray-light));
+	.entry-head {
+		display: flex;
+		align-items: center;
+		gap: 0.8em;
 	}
-	.post-list a {
-		display: block;
-		padding: 1.2em 0;
-		text-decoration: none;
-		color: inherit;
-	}
-	.post-list h3 {
-		margin: 0 0 0.2em;
+	.entry-date {
 		color: rgb(var(--black));
+		font-weight: 700;
+		font-size: 1.1em;
+	}
+	.entry-author {
+		font-size: 0.8em;
+		color: var(--accent);
+		background: rgba(37, 99, 235, 0.08);
+		padding: 0.15em 0.6em;
+		border-radius: 999px;
+	}
+	.entry-del {
+		margin-left: auto;
+		border: 1px solid rgb(var(--gray-light));
+		background: #fff;
+		color: rgb(var(--gray));
+		border-radius: 6px;
+		padding: 0.2em 0.6em;
+		font-size: 0.8em;
+		cursor: pointer;
+	}
+	.entry-del:hover {
+		color: #dc2626;
+		border-color: #fecaca;
+	}
+	.entry-title {
+		margin: 0.7em 0 0.2em;
 		font-size: 1.25em;
 	}
-	.post-list a:hover h3 {
-		color: var(--accent);
+	.entry-body {
+		margin: 0.6em 0 0;
+		white-space: pre-wrap;
 	}
-	.post-list .desc {
-		margin: 0 0 0.3em;
-		color: rgb(var(--gray-dark));
-		font-size: 0.95em;
+	.entry-photos {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+		gap: 0.6em;
+		margin-top: 1em;
 	}
-	.post-list .date {
-		margin: 0;
+	.entry-photos a {
+		display: block;
+		border-radius: 10px;
+		overflow: hidden;
+		background: rgb(var(--gray-light));
+	}
+	.entry-photos img {
+		display: block;
+		width: 100%;
+		aspect-ratio: 1 / 1;
+		object-fit: cover;
+		border-radius: 0;
+		transition: transform 0.25s ease;
+	}
+	.entry-photos a:hover img {
+		transform: scale(1.03);
+	}
+	.loading,
+	.empty {
 		color: rgb(var(--gray));
-		font-size: 0.85em;
+		padding: 2em 0;
 	}
-	.more {
-		display: inline-block;
-		margin-top: 1.5em;
+	.error {
+		color: #dc2626;
 	}
 </style>

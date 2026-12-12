@@ -1,8 +1,21 @@
- {
-    "name": "yaoxi",
-    "compatibility_date": "2026-12-01",
-    "assets": {
-    "directory": "./dist",
-    "not_found_handling": "404-page"
-    }
-  }
+{
+	"name": "yaoxi",
+	"main": "worker/index.ts",
+	"compatibility_date": "2026-12-01",
+	"assets": {
+		"directory": "./dist",
+		"binding": "ASSETS",
+		"not_found_handling": "404-page",
+		"run_worker_first": true
+	},
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "yaoxi-db",
+			"database_id": "061854c3-1fcf-4e6f-bd0c-48b8ac39ba47"
+		}
+	],
+	"observability": {
+		"enabled": true
+	}
+}
