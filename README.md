@@ -1,131 +1,90 @@
 # 瑶席
 
-用 [Astro](https://astro.build) 搭建的静态站点：文章 + 相册，双人协作维护，零成本托管在 Cloudflare。
+两个人的私密记录站：写文字、传照片，只有知道密码的人能打开。用 Astro 生成页面、Cloudflare Worker 负责登录和数据，零成本托管。
 
 线上地址：<https://yaoxi.571943132.workers.dev>
 
-## 本地运行
+## 怎么用
+
+1. 打开线上地址，输入访问密码（密码存在 Cloudflare 的 `AUTH_PASSWORD` 密钥里，不在代码仓库中）。
+2. 登录后进入时间线首页，点导航栏的 **记录** 写新内容：选日期、选「我 / 对象」、写正文、可一次选多张照片。
+3. 发布后回到首页即可看到；每条记录右上角有删除按钮（照片会一起删除）。
+4. 登录状态保持 30 天，点「记录」页右上角的「退出登录」可以退出。
+
+照片会在浏览器里先压缩（长边 1280、WebP），再存进 D1 数据库，所以不需要开通 R2、也不需要绑银行卡。单张压缩后需小于 900KB；一条记录最多 20 张照片。D1 免费额度 5GB，按每张约 200KB 算能存两万多张。
+
+## 结构
+
+```
+worker/index.ts        Cloudflare Worker：登录、记录 API、私有图片
+schema.sql             D1 数据库结构（entries + photos）
+src/pages/index.astro  时间线首页（登录后拉取 /api/entries）
+src/pages/admin.astro  写记录页（/admin）
+src/pages/blog/        原有文章（Markdown 内容集合）
+src/pages/gallery.astro 相册（src/assets/gallery 里的图片）
+public/                静态资源（旧后台已移除）
+oauth-worker/          早期 Decap CMS 方案的登录中转，现已不再使用
+wrangler.jsonc         Worker 配置：静态资源 + D1 绑定
+```
+
+## 数据在哪
+
+- 文字记录：D1 数据库 `yaoxi-db` 的 `entries` 表
+- 照片：同一个库的 `photos` 表（BLOB 字段）
+- 登录密码 / 会话签名：Worker 的密钥 `AUTH_PASSWORD`、`SESSION_SECRET`
+
+改密码：Cloudflare 控制台 → **Workers & Pages** → `yaoxi` → **Settings** → **Variables and Secrets** → 编辑 `AUTH_PASSWORD` → 保存后重新部署一次。改完所有人的登录状态不受影响，但新登录要用新密码。
+
+## 本地开发
 
 ```bash
-npm install      # 第一次需要
-npm run dev      # 打开 http://localhost:4321
-npm run build    # 生成静态文件到 dist/
-npm run preview  # 本地预览构建结果
+npm install
+npm run build                    # 生成 dist/
+npx wrangler dev                 # 本地跑 Worker + 页面，默认 http://localhost:8787
 ```
 
-## 日常操作
+本地运行 Worker 需要一个 `.dev.vars`（已被 git 忽略）：
 
-| 想做什么 | 改哪里 |
-| --- | --- |
-| 写新文章 | 在 `src/content/blog/` 新建 `.md` 文件 |
-| 加照片 | 把图片放进 `src/assets/gallery/`，文件名决定排序 |
-| 改站名、描述 | `src/consts.ts` |
-| 改导航栏 | `src/components/Header.astro` |
-| 改「关于」页 | `src/pages/about.astro` |
-| 改域名 | `astro.config.mjs` 里的 `site` |
-| 换网站图标 | 替换 `public/favicon.svg` |
-
-### 文章格式
-
-`src/content/blog/` 下新建文件，例如 `my-trip.md`，网址就是 `/blog/my-trip/`：
-
-```markdown
----
-title: '文章标题'
-description: '一句话摘要'
-pubDate: '2026-11-28'
-heroImage: '../../assets/blog-placeholder-1.jpg'   # 可选封面
----
-
-正文用 Markdown 写。
+```
+AUTH_PASSWORD=本地测试密码
+SESSION_SECRET=随便一串长随机字符
 ```
 
-`title`、`description`、`pubDate` 三项必填，缺了会构建失败。
-
-> 详细说明见站内那篇《怎么写一篇文章》。
-
-## 部署到 Cloudflare Pages（免费）
-
-1. 把项目推到 GitHub（见下一节）。
-2. 打开 [Cloudflare Dashboard](https://dash.cloudflare.com/) → **Workers & Pages** → **Create** → **Pages** → **Connect to Git**。
-3. 选择你的仓库，构建配置填：
-
-   | 配置项 | 值 |
-   | --- | --- |
-   | Framework preset | `Astro` |
-   | Build command | `npm run build` |
-   | Build output directory | `dist` |
-
-4. 在 **Environment variables** 里加一条 `NODE_VERSION` = `24`（Astro 7 需要 Node 22+，临时也兼容 `22`）。
-5. **Save and Deploy**，一两分钟后拿到 `https://<项目名>.pages.dev`。
-
-之后每次 `git push`，Cloudflare 都会自动重新构建部署。
-
-## 代码仓库
-
-远程仓库已经配置好：<https://github.com/weather20221220/yaoxi>
-
-以后改完内容只需要：
+首次本地运行还要初始化本地 D1：
 
 ```bash
-git add .
-git commit -m "更新内容"
-git push
+npx wrangler d1 execute yaoxi-db --local --file=./schema.sql
 ```
 
-## 两个人一起编辑
+只改页面样式时，用 `npm run dev`（Astro 开发服务器）即可；它不带登录和 API，适合调静态页面。
 
-1. 仓库页面 → **Settings** → **Collaborators** → **Add people**，输入对方的 GitHub 用户名。
-2. 对方接受邀请后，就能直接修改文件并提交。
-3. 每次提交都会触发 Cloudflare 自动部署，约一分钟上线。
+## 部署
 
-不想让对方碰命令行的话，可以在 GitHub 网页上直接编辑 Markdown 文件，效果一样。
+推送到 `main` 分支后，Cloudflare 的 Workers Builds 会自动执行 `npm run build` + `npx wrangler deploy`。
 
-## 网页后台（Decap CMS）
+需要手动部署时：
 
-配置好之后访问 `https://yaoxi.571943132.workers.dev/admin/`，用 GitHub 账号登录，就能在网页表单里写文章、传图片。
+```bash
+npm run build
+npx wrangler deploy
+```
 
-需要一次性配置登录中转，分三步：
+首次部署新环境时还需要：
 
-### 1. 创建 GitHub OAuth App
+```bash
+npx wrangler d1 create yaoxi-db          # 把返回的 database_id 填进 wrangler.jsonc
+npx wrangler d1 execute yaoxi-db --remote --file=./schema.sql
+npx wrangler secret put AUTH_PASSWORD
+npx wrangler secret put SESSION_SECRET
+```
 
-打开 <https://github.com/settings/developers> → **OAuth Apps** → **New OAuth App**：
+## 隐私说明
 
-| 字段 | 值 |
-| --- | --- |
-| Application name | `yaoxi-cms` |
-| Homepage URL | `https://yaoxi.571943132.workers.dev` |
-| Authorization callback URL | `https://yaoxi-oauth.571943132.workers.dev/callback` |
-
-点 **Register application**，记下 **Client ID**，再点 **Generate a new client secret** 生成密钥（只显示一次，马上复制）。
-
-### 2. 部署登录中转 Worker
-
-1. Cloudflare 控制台 → **Workers & Pages** → **Create** → **Worker**，名字填 `yaoxi-oauth`
-2. 把 `oauth-worker/worker.js` 的全部内容粘贴进去，**Deploy**
-3. 进这个 Worker 的 **Settings** → **Variables and Secrets**，添加两个：
-
-   | 名称 | 值 | 类型 |
-   | --- | --- | --- |
-   | `GITHUB_CLIENT_ID` | 上一步的 Client ID | Text |
-   | `GITHUB_CLIENT_SECRET` | 上一步的 Client Secret | Secret |
-
-4. 再 **Deploy** 一次让变量生效
-
-### 3. 登录使用
-
-打开 `https://yaoxi.571943132.workers.dev/admin/`，点 **Login with GitHub** 授权即可。
-
-第二个人要能登录，必须先在仓库 **Settings → Collaborators** 里被邀请并接受邀请。
-
-上传的图片会存到 `public/uploads/`，正文里自动插入 `/uploads/xxx.jpg`。
-
-## 免费额度说明
-
-- Cloudflare Pages：静态请求和带宽不限量，每月 500 次构建（个人站足够）
-- GitHub：公开仓库免费，协作者不限人数
-- 域名：可以一直用 `*.pages.dev` 免费二级域名；想绑自己的域名需另外购买
+- 所有页面（包括文章、相册、图片）都经过 Worker 鉴权，未登录访问会跳转到 `/login`。
+- 照片通过 `/media/<id>` 读取，同样需要登录。
+- 密码由两个人共用；会话 Cookie 是 HttpOnly + SameSite=Lax，签名密钥只存在 Cloudflare。
+- 仓库是公开的，但里面没有密码，也没有任何记录内容。
 
 ## 技术栈
 
-Astro 7 · TypeScript · Markdown 内容集合 · `@astrojs/sitemap` · `@astrojs/rss`
+Astro 7 · TypeScript · Cloudflare Workers · D1 · `@astrojs/sitemap` · `@astrojs/rss`
