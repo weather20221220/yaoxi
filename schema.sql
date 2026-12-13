@@ -9,6 +9,7 @@ CREATE TABLE IF NOT EXISTS entries (
 	id INTEGER PRIMARY KEY AUTOINCREMENT,
 	entry_date TEXT NOT NULL,
 	author TEXT NOT NULL DEFAULT '我',
+	category TEXT NOT NULL DEFAULT 'diary',
 	title TEXT,
 	body TEXT NOT NULL DEFAULT '',
 	created_at TEXT NOT NULL DEFAULT (datetime('now'))
@@ -24,4 +25,13 @@ CREATE TABLE IF NOT EXISTS photos (
 );
 
 CREATE INDEX IF NOT EXISTS idx_entries_date ON entries(entry_date DESC);
+CREATE INDEX IF NOT EXISTS idx_entries_category ON entries(category, entry_date DESC);
 CREATE INDEX IF NOT EXISTS idx_photos_entry ON photos(entry_id);
+
+-- 登录密码（只有一行）。存 PBKDF2 哈希，不存明文。
+-- 没有这一行时，登录会退回使用 Cloudflare 里的 AUTH_PASSWORD 密钥。
+CREATE TABLE IF NOT EXISTS auth_config (
+	id INTEGER PRIMARY KEY CHECK (id = 1),
+	password_hash TEXT NOT NULL,
+	updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);

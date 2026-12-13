@@ -1,0 +1,392 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { SITE_TITLE } from '../consts';
+---
+
+<BaseLayout title={`体检 · ${SITE_TITLE}`} description="两个人的体检记录">
+	<section class="check-head">
+		<div>
+			<h1>体检</h1>
+			<p>检查结果和报告照片，按时间收在这里。</p>
+		</div>
+		<a class="new-check" href="/admin?category=checkup">＋ 写一条</a>
+	</section>
+
+	<section id="checkups" class="check-root">
+		<p class="loading">加载中…</p>
+	</section>
+</BaseLayout>
+
+<script>
+	interface Entry {
+		id: number;
+		entry_date: string;
+		author: string;
+		title: string | null;
+		body: string;
+		photos: number[];
+	}
+
+	const root = document.getElementById('checkups');
+
+	function makeEl<K extends keyof HTMLElementTagNameMap>(
+		tag: K,
+		className?: string,
+		text?: string
+	): HTMLElementTagNameMap[K] {
+		const node = document.createElement(tag);
+		if (className) node.className = className;
+		if (text != null) node.textContent = text;
+		return node;
+	}
+
+	function dateMeta(dateStr: string): string {
+		const [year, month, day] = dateStr.split('-').map(Number);
+		const weekday = new Intl.DateTimeFormat('zh-CN', { weekday: 'short' }).format(
+			new Date(year, month - 1, day)
+		);
+		return `${month}月${day}日 · ${weekday}`;
+	}
+
+	function renderEntry(entry: Entry): HTMLElement {
+		const article = makeEl('article', 'check');
+		article.dataset.author = entry.author;
+
+		const head = makeEl('div', 'check-meta');
+		const time = makeEl('time', 'check-date', dateMeta(entry.entry_date));
+		time.setAttribute('datetime', entry.entry_date);
+		head.append(time);
+		head.append(makeEl('span', 'check-author', entry.author));
+
+		const del = makeEl('button', 'check-del', '删除');
+		del.type = 'button';
+		del.addEventListener('click', async () => {
+			if (!confirm(`删除 ${entry.entry_date} 的这条体检记录？报告照片也会一起删除。`)) return;
+			del.disabled = true;
+			const res = await fetch(`/api/entries/${entry.id}`, { method: 'DELETE' });
+			if (res.ok) {
+				const group = article.closest('.year-group');
+				article.remove();
+				if (group && !group.querySelector('.check')) {
+					group.remove();
+					if (!root?.querySelector('.check')) render([]);
+				}
+			} else {
+				del.disabled = false;
+				alert('删除失败，请重试');
+			}
+		});
+		head.append(del);
+		article.append(head);
+
+		if (entry.title) article.append(makeEl('h2', 'check-title', entry.title));
+		if (entry.body) article.append(makeEl('p', 'check-body', entry.body));
+
+		if (entry.photos.length > 0) {
+			const grid = makeEl('div', 'check-photos');
+			for (const photoId of entry.photos) {
+				const link = document.createElement('a');
+				link.href = `/media/${photoId}`;
+				link.target = '_blank';
+				link.rel = 'noopener';
+				link.setAttribute('aria-label', '查看报告照片');
+				const img = document.createElement('img');
+				img.src = `/media/${photoId}`;
+				img.loading = 'lazy';
+				img.alt = '';
+				link.append(img);
+				grid.append(link);
+			}
+			article.append(grid);
+		}
+
+		return article;
+	}
+
+	function render(entries: Entry[]) {
+		if (!root) return;
+		root.replaceChildren();
+
+		if (entries.length === 0) {
+			const empty = makeEl('div', 'empty');
+			empty.append(
+				makeEl('p', 'empty-title', '还没有体检记录。'),
+				makeEl('p', 'empty-hint', '把检查日期、医院和结果记下来，报告照片也可以一起存。')
+			);
+			const link = makeEl('a', 'empty-link', '写第一条体检记录');
+			link.href = '/admin?category=checkup';
+			empty.append(link);
+			root.append(empty);
+			return;
+		}
+
+		// 按年份分组，接口已经把最近的排在前面。
+		const years = new Map<string, Entry[]>();
+		for (const entry of entries) {
+			const key = entry.entry_date.slice(0, 4);
+			const list = years.get(key) ?? [];
+			list.push(entry);
+			years.set(key, list);
+		}
+
+		for (const [year, list] of years) {
+			const section = makeEl('section', 'year-group');
+			const rail = makeEl('div', 'year-rail');
+			rail.append(makeEl('span', 'year-num', year));
+			rail.append(makeEl('span', 'year-count', `${list.length} 次`));
+
+			const body = makeEl('div', 'check-list');
+			for (const entry of list) body.append(renderEntry(entry));
+
+			section.append(rail, body);
+			root.append(section);
+		}
+	}
+
+	async function load() {
+		if (!root) return;
+		try {
+			const res = await fetch('/api/entries?category=checkup&limit=100', {
+				headers: { Accept: 'application/json' },
+			});
+			if (res.status === 401) {
+				location.href = '/login';
+				return;
+			}
+			if (!res.ok) throw new Error('bad status');
+			const data = (await res.json()) as { entries: Entry[] };
+			render(data.entries);
+		} catch {
+			root.replaceChildren(makeEl('p', 'error', '加载失败，请刷新重试。'));
+		}
+	}
+
+	void load();
+</script>
+
+<style is:global>
+	.check-head {
+		display: flex;
+		align-items: flex-end;
+		justify-content: space-between;
+		gap: 1em;
+		flex-wrap: wrap;
+		padding: 2.6em 0 1.2em;
+	}
+	.check-head h1 {
+		font-size: 2.2em;
+		letter-spacing: 0.04em;
+		margin: 0 0 0.25em;
+	}
+	.check-head p {
+		color: rgb(var(--gray));
+		margin: 0;
+	}
+	.new-check {
+		flex: none;
+		margin-bottom: 0.3em;
+		padding: 0.5em 1.15em;
+		border: 1px solid rgba(var(--blush), 38%);
+		border-radius: 999px;
+		background: #fff;
+		color: var(--accent);
+		font-size: 0.9em;
+		letter-spacing: 0.03em;
+		text-decoration: none;
+		transition: background 0.18s ease, border-color 0.18s ease;
+	}
+	.new-check:hover {
+		background: rgba(var(--blush), 8%);
+		border-color: rgba(var(--blush), 60%);
+	}
+	.check-root {
+		padding-bottom: 2em;
+	}
+	.year-group {
+		display: grid;
+		grid-template-columns: 84px minmax(0, 1fr);
+		column-gap: 28px;
+		padding: 2.2em 0;
+		border-top: 1px solid rgb(var(--line));
+	}
+	.check-root > .year-group:first-child {
+		border-top: 0;
+		padding-top: 0.6em;
+	}
+	.year-rail {
+		display: flex;
+		flex-direction: column;
+		gap: 0.35em;
+	}
+	.year-num {
+		font-family: var(--font-serif);
+		font-size: 2.2em;
+		font-weight: 700;
+		line-height: 1;
+		color: rgb(var(--black));
+		font-variant-numeric: lining-nums;
+	}
+	.year-count {
+		font-size: 0.75em;
+		letter-spacing: 0.06em;
+		color: rgb(var(--gray));
+		white-space: nowrap;
+	}
+	.check-list {
+		display: flex;
+		flex-direction: column;
+		min-width: 0;
+	}
+	.check {
+		--author: rgb(var(--gray));
+		border-left: 2px solid var(--author);
+		padding-left: 1.1em;
+	}
+	.check + .check {
+		margin-top: 1.5em;
+		padding-top: 1.5em;
+		border-top: 1px solid rgb(var(--line));
+	}
+	.check[data-author='瑶瑶'] {
+		--author: #b44e66;
+	}
+	.check[data-author='席席'] {
+		--author: #3f5e63;
+	}
+	.check-meta {
+		display: flex;
+		align-items: center;
+		gap: 0.7em;
+		min-height: 1.4em;
+	}
+	.check-date {
+		font-family: var(--font-serif);
+		font-size: 0.88em;
+		color: rgb(var(--gray));
+		font-variant-numeric: tabular-nums;
+	}
+	.check-author {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.4em;
+		font-size: 0.82em;
+		font-weight: 600;
+		color: var(--author);
+	}
+	.check-author::before {
+		content: '';
+		width: 6px;
+		height: 6px;
+		border-radius: 50%;
+		background: currentColor;
+	}
+	.check-del {
+		margin-left: auto;
+		border: 1px solid rgb(var(--line));
+		background: transparent;
+		color: rgb(var(--gray));
+		border-radius: var(--radius);
+		padding: 0.2em 0.6em;
+		font-size: 0.78em;
+		cursor: pointer;
+	}
+	.check-del:hover {
+		color: var(--accent);
+		border-color: rgba(var(--blush), 35%);
+	}
+	.check-title {
+		margin: 0.55em 0 0;
+		font-size: 1.15em;
+		letter-spacing: 0.01em;
+	}
+	.check-body {
+		margin: 0.4em 0 0;
+		white-space: pre-wrap;
+	}
+	.check-photos {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+		gap: 8px;
+		margin-top: 0.9em;
+	}
+	.check-photos a {
+		display: block;
+		border-radius: var(--radius);
+		overflow: hidden;
+		background: rgb(var(--line));
+	}
+	.check-photos img {
+		display: block;
+		width: 100%;
+		aspect-ratio: 1 / 1;
+		object-fit: cover;
+		border-radius: 0;
+		transition: transform 0.25s ease;
+	}
+	.check-photos a:hover img {
+		transform: scale(1.03);
+	}
+	.loading,
+	.error {
+		color: rgb(var(--gray));
+		padding: 2em 0;
+	}
+	.error {
+		color: #b23e58;
+	}
+	.empty {
+		padding: 3.2em 0 4em;
+	}
+	.empty-title {
+		font-family: var(--font-serif);
+		font-size: 1.2em;
+		color: rgb(var(--black));
+		margin: 0 0 0.4em;
+	}
+	.empty-hint {
+		color: rgb(var(--gray));
+		margin: 0 0 1.4em;
+	}
+	.empty-link {
+		color: var(--accent);
+	}
+	@media (max-width: 720px) {
+		.check-head {
+			padding-top: 1.8em;
+			align-items: flex-start;
+			flex-direction: column;
+			gap: 0.7em;
+		}
+		.check-head h1 {
+			font-size: 1.9em;
+		}
+		.new-check {
+			margin-bottom: 0;
+		}
+		.year-group {
+			grid-template-columns: 1fr;
+			row-gap: 0.9em;
+			padding: 1.8em 0;
+		}
+		.year-rail {
+			flex-direction: row;
+			align-items: baseline;
+			gap: 0.55em;
+		}
+		.year-num {
+			font-size: 1.9em;
+		}
+		.check {
+			padding-left: 0.9em;
+		}
+		.check-photos {
+			grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+			gap: 6px;
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.check-photos img {
+			transition: none;
+		}
+	}
+</style>

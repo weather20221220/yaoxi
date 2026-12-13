@@ -6,58 +6,231 @@ import { SITE_TITLE } from '../consts';
 <BaseLayout title={`记录 · ${SITE_TITLE}`} description="写一条新记录">
 	<div class="topbar">
 		<a href="/">← 返回时间线</a>
-		<button type="button" id="logout">退出登录</button>
 	</div>
 
-	<h1>写一条记录</h1>
+	<header class="compose-head">
+		<h1>写一条记录</h1>
+		<div class="author-pick" role="radiogroup" aria-label="谁写的">
+			<button type="button" class="author-opt" data-author="席席" role="radio" aria-checked="false">席席</button>
+			<button type="button" class="author-opt" data-author="瑶瑶" role="radio" aria-checked="false">瑶瑶</button>
+		</div>
+	</header>
 
 	<form id="entry-form">
-		<div class="row">
-			<label>
-				日期
+		<div class="meta-row">
+			<label class="date-field">
+				<span id="date-label">日期</span>
 				<input type="date" id="entry-date" required />
 			</label>
-			<label>
-				谁写的
-				<select id="author">
-					<option value="我">我</option>
-					<option value="对象">对象</option>
-				</select>
-			</label>
+			<span class="draft-hint" id="draft-hint" hidden>已恢复上次没写完的草稿</span>
 		</div>
 
-		<label>
-			内容
-			<textarea id="body" rows="6" placeholder="今天发生了什么…"></textarea>
+		<label class="title-field">
+			<span class="sr-only" id="title-label">标题</span>
+			<input
+				type="text"
+				id="entry-title"
+				maxlength="200"
+				placeholder="标题（可选）"
+				autocomplete="off"
+			/>
 		</label>
 
-		<label>
-			照片（可多选，自动压缩后上传）
-			<input type="file" id="photos" accept="image/*" multiple />
+		<label class="body-field">
+			<span class="sr-only" id="body-label">内容</span>
+			<textarea id="body" rows="9" placeholder="今天发生了什么…"></textarea>
 		</label>
 
-		<button type="submit" class="primary">发布</button>
-		<p id="status" class="status" role="status"></p>
+		<div class="photo-field" id="photo-field">
+			<div class="photo-head">
+				<span class="photo-title">照片</span>
+				<span class="photo-tip">可拖入或粘贴，自动压缩后上传</span>
+				<span class="photo-count" id="photo-count"></span>
+			</div>
+			<label class="dropzone" for="photos">
+				<span class="dropzone-plus" aria-hidden="true">＋</span>
+				<span>添加照片</span>
+			</label>
+			<input type="file" id="photos" accept="image/*" multiple class="file-hidden" />
+			<div class="photo-previews" id="photo-previews"></div>
+		</div>
+
+		<div class="publish-bar">
+			<button type="submit" class="primary">发布</button>
+			<p id="status" class="status" role="status"></p>
+		</div>
 	</form>
 </BaseLayout>
 
 <script>
 	const form = document.getElementById('entry-form') as HTMLFormElement;
 	const dateInput = document.getElementById('entry-date') as HTMLInputElement;
-	const authorInput = document.getElementById('author') as HTMLSelectElement;
+	const titleInput = document.getElementById('entry-title') as HTMLInputElement;
 	const bodyInput = document.getElementById('body') as HTMLTextAreaElement;
 	const fileInput = document.getElementById('photos') as HTMLInputElement;
 	const statusEl = document.getElementById('status') as HTMLParagraphElement;
 	const submitBtn = form.querySelector('button[type="submit"]') as HTMLButtonElement;
-	const logoutBtn = document.getElementById('logout') as HTMLButtonElement;
+	const photoField = document.getElementById('photo-field') as HTMLDivElement;
+	const previewsEl = document.getElementById('photo-previews') as HTMLDivElement;
+	const photoCount = document.getElementById('photo-count') as HTMLSpanElement;
+	const draftHint = document.getElementById('draft-hint') as HTMLSpanElement;
+	const authorBtns = Array.from(document.querySelectorAll<HTMLButtonElement>('.author-opt'));
+	const backLink = document.querySelector<HTMLAnchorElement>('.topbar a')!;
+	const heading = document.querySelector<HTMLHeadingElement>('.compose-head h1')!;
+	const dateLabel = document.getElementById('date-label') as HTMLSpanElement;
+
+	// 同一个页面两种模式：默认写日常记录，带 ?category=checkup 时写体检记录。
+	const isCheckup = new URLSearchParams(location.search).get('category') === 'checkup';
+	const CATEGORY = isCheckup ? 'checkup' : 'diary';
+	const SAVE_LABEL = isCheckup ? '保存' : '发布';
+
+	const DRAFT_KEY = isCheckup ? 'yaoxi-draft-checkup' : 'yaoxi-draft';
+	const AUTHOR_KEY = 'yaoxi-author';
+	let author = '席席';
+	let picks: { file: File; url: string }[] = [];
+	let draftTimer: number | undefined;
+
+	if (isCheckup) {
+		document.title = `体检记录 · ${document.title.split(' · ').slice(-1)[0]}`;
+		heading.textContent = '写一条体检记录';
+		backLink.href = '/checkups';
+		backLink.textContent = '← 返回体检记录';
+		dateLabel.textContent = '检查日期';
+		titleInput.placeholder = '医院 / 项目（可选）';
+		bodyInput.placeholder = '检查结果、医生怎么说…';
+		(document.getElementById('title-label') as HTMLSpanElement).textContent = '医院 / 项目';
+		(document.getElementById('body-label') as HTMLSpanElement).textContent = '检查结果';
+		submitBtn.textContent = SAVE_LABEL;
+	}
 
 	const now = new Date();
 	const pad = (n: number) => String(n).padStart(2, '0');
 	dateInput.value = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 
-	logoutBtn.addEventListener('click', async () => {
-		await fetch('/api/logout', { method: 'POST' });
-		location.href = '/login';
+	function setAuthor(name: string) {
+		author = name === '瑶瑶' ? '瑶瑶' : '席席';
+		authorBtns.forEach((btn) => {
+			const on = btn.dataset.author === author;
+			btn.classList.toggle('on', on);
+			btn.setAttribute('aria-checked', String(on));
+		});
+		localStorage.setItem(AUTHOR_KEY, author);
+		saveDraft();
+	}
+
+	function saveDraft() {
+		clearTimeout(draftTimer);
+		draftTimer = window.setTimeout(() => {
+			if (!bodyInput.value.trim() && !titleInput.value.trim()) {
+				localStorage.removeItem(DRAFT_KEY);
+				return;
+			}
+			localStorage.setItem(
+				DRAFT_KEY,
+				JSON.stringify({
+					title: titleInput.value,
+					body: bodyInput.value,
+					date: dateInput.value,
+					author,
+				})
+			);
+		}, 300);
+	}
+
+	function renderPicks() {
+		previewsEl.replaceChildren();
+		picks.forEach((pick, index) => {
+			const item = document.createElement('div');
+			item.className = 'thumb';
+			const img = document.createElement('img');
+			img.src = pick.url;
+			img.alt = '';
+			const remove = document.createElement('button');
+			remove.type = 'button';
+			remove.className = 'thumb-x';
+			remove.textContent = '×';
+			remove.setAttribute('aria-label', '移除这张照片');
+			remove.addEventListener('click', () => {
+				URL.revokeObjectURL(pick.url);
+				picks.splice(index, 1);
+				renderPicks();
+			});
+			item.append(img, remove);
+			previewsEl.append(item);
+		});
+		photoField.classList.toggle('has-picks', picks.length > 0);
+		photoCount.textContent = picks.length ? `已选 ${picks.length} 张` : '';
+	}
+
+	function addFiles(files: FileList | File[]) {
+		for (const file of Array.from(files)) {
+			if (!file.type.startsWith('image/')) continue;
+			picks.push({ file, url: URL.createObjectURL(file) });
+		}
+		fileInput.value = '';
+		renderPicks();
+	}
+
+	// 恢复上次未发布的内容，并沿用上次选的人。
+	let draft: { title?: string; body?: string; date?: string; author?: string } | null = null;
+	try {
+		draft = JSON.parse(localStorage.getItem(DRAFT_KEY) ?? 'null');
+	} catch {
+		draft = null;
+	}
+	if (draft?.title) titleInput.value = draft.title;
+	if (draft?.body) bodyInput.value = draft.body;
+	if (draft?.title || draft?.body) draftHint.hidden = false;
+	if (draft?.date) dateInput.value = draft.date;
+
+	const savedAuthor = draft?.author ?? localStorage.getItem(AUTHOR_KEY);
+	setAuthor(savedAuthor === '瑶瑶' ? '瑶瑶' : '席席');
+
+	authorBtns.forEach((btn) =>
+		btn.addEventListener('click', () => setAuthor(btn.dataset.author ?? '席席'))
+	);
+	bodyInput.addEventListener('input', saveDraft);
+	titleInput.addEventListener('input', saveDraft);
+	titleInput.addEventListener('keydown', (event) => {
+		if (event.key === 'Enter') {
+			event.preventDefault();
+			bodyInput.focus();
+		}
+	});
+	dateInput.addEventListener('change', saveDraft);
+	fileInput.addEventListener('change', () => addFiles(fileInput.files ?? []));
+
+	photoField.addEventListener('dragover', (event) => {
+		event.preventDefault();
+		photoField.classList.add('dragging');
+	});
+	photoField.addEventListener('dragleave', () => photoField.classList.remove('dragging'));
+	photoField.addEventListener('drop', (event) => {
+		event.preventDefault();
+		photoField.classList.remove('dragging');
+		if (event.dataTransfer?.files.length) addFiles(event.dataTransfer.files);
+	});
+	bodyInput.addEventListener('paste', (event) => {
+		const items = event.clipboardData?.items;
+		if (!items) return;
+		const files: File[] = [];
+		for (let i = 0; i < items.length; i++) {
+			const item = items[i];
+			if (item.kind === 'file' && item.type.startsWith('image/')) {
+				const file = item.getAsFile();
+				if (file) files.push(file);
+			}
+		}
+		if (files.length) {
+			event.preventDefault();
+			addFiles(files);
+		}
+	});
+	form.addEventListener('keydown', (event) => {
+		if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
+			event.preventDefault();
+			form.requestSubmit();
+		}
 	});
 
 	async function compress(file: File): Promise<Blob> {
@@ -87,16 +260,23 @@ import { SITE_TITLE } from '../consts';
 	form.addEventListener('submit', async (event) => {
 		event.preventDefault();
 		if (submitBtn.disabled) return;
-		submitBtn.disabled = true;
+		statusEl.className = 'status';
 		statusEl.textContent = '';
+		if (!bodyInput.value.trim() && picks.length === 0) {
+			statusEl.classList.add('bad');
+			statusEl.textContent = isCheckup ? '写点检查结果，或者加一张报告照片吧。' : '写点什么，或者加一张照片吧。';
+			bodyInput.focus();
+			return;
+		}
+		submitBtn.disabled = true;
+		submitBtn.textContent = '发布中…';
 
 		try {
-			const files = Array.from(fileInput.files ?? []);
 			const photos: number[] = [];
 
-			for (let i = 0; i < files.length; i++) {
-				statusEl.textContent = `上传照片 ${i + 1}/${files.length}…`;
-				const blob = await compress(files[i]);
+			for (let i = 0; i < picks.length; i++) {
+				statusEl.textContent = `上传照片 ${i + 1}/${picks.length}…`;
+				const blob = await compress(picks[i].file);
 				const formData = new FormData();
 				formData.append('file', blob, 'photo.webp');
 				const res = await fetch('/api/upload', { method: 'POST', body: formData });
@@ -111,7 +291,9 @@ import { SITE_TITLE } from '../consts';
 			statusEl.textContent = '保存中…';
 			const payload = {
 				entry_date: dateInput.value,
-				author: authorInput.value,
+				author,
+				category: CATEGORY,
+				title: titleInput.value.trim() || null,
 				body: bodyInput.value,
 				photos,
 			};
@@ -126,76 +308,265 @@ import { SITE_TITLE } from '../consts';
 				throw new Error(err.error || '保存失败');
 			}
 
-			location.href = '/';
+			localStorage.removeItem(DRAFT_KEY);
+			location.href = isCheckup ? '/checkups' : '/';
 		} catch (err) {
+			statusEl.classList.add('bad');
 			statusEl.textContent = err instanceof Error ? err.message : '出错了，请重试';
 			submitBtn.disabled = false;
+			submitBtn.textContent = SAVE_LABEL;
 		}
 	});
 </script>
 
-<style>
+<style is:global>
 	.topbar {
 		display: flex;
 		justify-content: space-between;
 		align-items: center;
-		margin-bottom: 1em;
+		margin-bottom: 1.6em;
 		font-size: 0.9em;
 	}
 	.topbar a {
-		color: rgb(var(--gray));
+		color: rgb(var(--ink-soft));
 		text-decoration: none;
 	}
-	#logout {
-		border: 1px solid rgb(var(--gray-light));
-		background: #fff;
-		color: rgb(var(--gray-dark));
-		border-radius: 6px;
-		padding: 0.35em 0.7em;
-		font-size: 0.85em;
-		cursor: pointer;
+	.topbar a:hover {
+		color: var(--accent);
 	}
-	h1 {
-		margin-bottom: 1.2em;
-	}
-	form {
+	.compose-head {
 		display: flex;
-		flex-direction: column;
-		gap: 1.1em;
-	}
-	.row {
-		display: flex;
+		align-items: center;
+		justify-content: space-between;
 		gap: 1em;
 		flex-wrap: wrap;
+		margin-bottom: 1.6em;
+	}
+	.compose-head h1 {
+		margin: 0;
+	}
+	.author-pick {
+		display: inline-flex;
+		gap: 2px;
+		padding: 3px;
+		background: #fff;
+		border: 1px solid rgb(var(--line));
+		border-radius: 999px;
+	}
+	.author-opt {
+		border: 0;
+		background: transparent;
+		border-radius: 999px;
+		padding: 0.35em 1.1em;
+		font-family: inherit;
+		font-size: 0.9em;
+		font-weight: 600;
+		color: rgb(var(--ink-soft));
+		cursor: pointer;
+		transition: background 0.18s ease, color 0.18s ease;
+	}
+	.author-opt:hover {
+		color: rgb(var(--ink));
+	}
+	.author-opt.on[data-author='席席'] {
+		background: rgba(63, 94, 99, 0.13);
+		color: #3f5e63;
+	}
+	.author-opt.on[data-author='瑶瑶'] {
+		background: rgba(180, 78, 102, 0.13);
+		color: #b44e66;
+	}
+	#entry-form {
+		display: flex;
+		flex-direction: column;
+		gap: 1.2em;
+	}
+	.meta-row {
+		display: flex;
+		align-items: flex-end;
+		gap: 1em;
+		flex-wrap: wrap;
+	}
+	.date-field {
+		width: fit-content;
+	}
+	.draft-hint {
+		padding-bottom: 0.35em;
+		font-size: 0.8em;
+		color: rgb(var(--ink-soft));
+	}
+	.draft-hint[hidden] {
+		display: none;
 	}
 	label {
 		display: flex;
 		flex-direction: column;
 		gap: 0.35em;
 		font-size: 0.95em;
-		color: rgb(var(--gray-dark));
+		color: rgb(var(--ink));
 	}
 	input[type='date'],
-	select,
-	textarea {
+	input[type='text'],
+	textarea,
+	input[type='password'] {
+		box-sizing: border-box;
 		font-size: 16px;
 		padding: 0.55em 0.7em;
-		border: 1px solid rgb(var(--gray-light));
-		border-radius: 8px;
+		border: 1px solid rgb(var(--line));
+		border-radius: var(--radius);
 		background: #fff;
 		font-family: inherit;
 	}
-	textarea {
+	input[type='date']:focus,
+	input[type='text']:focus,
+	textarea:focus,
+	input[type='password']:focus {
+		outline: none;
+		border-color: rgba(var(--blush), 55%);
+		box-shadow: 0 0 0 3px rgba(var(--blush), 10%);
+	}
+	.title-field {
+		gap: 0;
+	}
+	#entry-title {
+		border: 0;
+		border-bottom: 1px solid rgb(var(--line));
+		border-radius: 0;
+		background: transparent;
+		padding: 0.4em 0.1em;
+		font-family: var(--font-serif);
+		font-size: 1.2em;
+		letter-spacing: 0.02em;
+	}
+	#entry-title:focus {
+		border-color: rgba(var(--blush), 55%);
+		box-shadow: none;
+	}
+	#entry-title::placeholder {
+		color: rgb(var(--gray));
+		font-weight: 400;
+	}
+	#body {
+		min-height: 15em;
+		padding: 0.9em 1em;
+		font-size: 1.02em;
+		line-height: 1.8;
 		resize: vertical;
 	}
-	button.primary {
-		align-self: flex-start;
-		padding: 0.65em 1.8em;
+	.photo-head {
+		display: flex;
+		align-items: baseline;
+		gap: 0.6em;
+		flex-wrap: wrap;
+		font-size: 0.95em;
+	}
+	.photo-title {
+		color: rgb(var(--ink));
+	}
+	.photo-tip {
+		color: rgb(var(--ink-soft));
+		font-size: 0.85em;
+	}
+	.photo-count {
+		margin-left: auto;
+		color: var(--accent);
+		font-size: 0.85em;
+	}
+	.dropzone {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		gap: 0.4em;
+		margin-top: 0.55em;
+		padding: 1em;
+		border: 1px dashed rgba(var(--blush), 42%);
+		border-radius: var(--radius);
+		background: rgba(255, 255, 255, 0.55);
+		color: rgb(var(--ink-soft));
+		font-size: 0.9em;
+		cursor: pointer;
+		transition: border-color 0.18s ease, color 0.18s ease, background 0.18s ease;
+	}
+	.dropzone:hover,
+	.photo-field.dragging .dropzone {
+		border-color: var(--accent);
+		color: var(--accent);
+		background: rgba(var(--blush), 7%);
+	}
+	.dropzone-plus {
+		font-size: 1.15em;
+		line-height: 1;
+	}
+	.file-hidden {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		padding: 0;
+		margin: -1px;
+		overflow: hidden;
+		clip: rect(0 0 0 0);
+		white-space: nowrap;
 		border: 0;
-		border-radius: 8px;
+	}
+	.photo-previews {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+		gap: 0.55em;
+		margin-top: 0.8em;
+	}
+	.photo-previews:empty {
+		display: none;
+	}
+	.thumb {
+		position: relative;
+		aspect-ratio: 1 / 1;
+		border-radius: var(--radius);
+		overflow: hidden;
+		background: rgb(var(--line));
+	}
+	.thumb img {
+		display: block;
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+		border-radius: 0;
+	}
+	.thumb-x {
+		position: absolute;
+		top: 4px;
+		right: 4px;
+		width: 24px;
+		height: 24px;
+		padding: 0;
+		display: grid;
+		place-items: center;
+		border: 0;
+		border-radius: 50%;
+		background: rgba(43, 36, 38, 0.55);
+		color: #fff;
+		font-size: 16px;
+		line-height: 1;
+		cursor: pointer;
+	}
+	.thumb-x:hover {
+		background: var(--accent);
+	}
+	.publish-bar {
+		display: flex;
+		align-items: center;
+		gap: 1em;
+		flex-wrap: wrap;
+	}
+	button.primary {
+		padding: 0.65em 2em;
+		border: 0;
+		border-radius: var(--radius);
 		background: var(--accent);
 		color: #fff;
+		font-family: inherit;
 		font-size: 1em;
+		letter-spacing: 0.06em;
 		cursor: pointer;
 	}
 	button.primary:hover {
@@ -207,8 +578,31 @@ import { SITE_TITLE } from '../consts';
 	}
 	.status {
 		min-height: 1.4em;
-		color: rgb(var(--gray));
+		color: rgb(var(--ink-soft));
 		font-size: 0.9em;
 		margin: 0;
+	}
+	.status.bad {
+		color: #b23e58;
+	}
+	@media (max-width: 720px) {
+		.compose-head {
+			align-items: flex-start;
+			flex-direction: column;
+			gap: 0.8em;
+		}
+		.compose-head h1 {
+			font-size: 2.2em;
+		}
+		.publish-bar {
+			flex-direction: column;
+			align-items: stretch;
+		}
+		button.primary {
+			padding: 0.8em 2em;
+		}
+		.status {
+			text-align: center;
+		}
 	}
 </style>

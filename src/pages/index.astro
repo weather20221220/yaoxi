@@ -22,6 +22,7 @@ import { SITE_DESCRIPTION, SITE_TITLE } from '../consts';
 		title: string | null;
 		body: string;
 		photos: number[];
+		created_at: string | null;
 	}
 
 	const container = document.getElementById('timeline');
@@ -40,7 +41,9 @@ import { SITE_DESCRIPTION, SITE_TITLE } from '../consts';
 	async function load() {
 		if (!container) return;
 		try {
-			const res = await fetch('/api/entries', { headers: { Accept: 'application/json' } });
+			const res = await fetch('/api/entries?category=diary', {
+				headers: { Accept: 'application/json' },
+			});
 			if (res.status === 401) {
 				location.href = '/login';
 				return;
@@ -53,6 +56,80 @@ import { SITE_DESCRIPTION, SITE_TITLE } from '../consts';
 		}
 	}
 
+	function formatTime(createdAt: string | null): string {
+		if (!createdAt) return '';
+		// D1 的 created_at 是 UTC（"YYYY-MM-DD HH:MM:SS"），换成北京时间显示。
+		const iso = createdAt.includes('T') ? createdAt : createdAt.replace(' ', 'T') + 'Z';
+		const date = new Date(iso);
+		if (Number.isNaN(date.getTime())) return '';
+		return new Intl.DateTimeFormat('zh-CN', {
+			timeZone: 'Asia/Shanghai',
+			hour: '2-digit',
+			minute: '2-digit',
+			hour12: false,
+		}).format(date);
+	}
+
+	function dateMeta(dateStr: string): string {
+		const [year, month, day] = dateStr.split('-').map(Number);
+		const date = new Date(year, month - 1, day);
+		const weekday = new Intl.DateTimeFormat('zh-CN', { weekday: 'short' }).format(date);
+		const prefix = year === new Date().getFullYear() ? '' : `${year}年`;
+		return `${prefix}${month}月 · ${weekday}`;
+	}
+
+	function renderEntry(entry: Entry): HTMLElement {
+		const article = makeEl('article', 'entry');
+		article.dataset.author = entry.author;
+
+		const head = makeEl('div', 'entry-head');
+		const timeText = formatTime(entry.created_at);
+		if (timeText) {
+			const time = makeEl('time', 'entry-time', timeText);
+			time.setAttribute('datetime', entry.created_at ?? '');
+			head.append(time);
+		}
+		head.append(makeEl('span', 'entry-author', entry.author));
+
+		const del = makeEl('button', 'entry-del', '删除');
+		del.type = 'button';
+		del.addEventListener('click', async () => {
+			if (!confirm(`删除 ${entry.entry_date} 的这条记录？照片也会一起删除。`)) return;
+			del.disabled = true;
+			const res = await fetch(`/api/entries/${entry.id}`, { method: 'DELETE' });
+			if (res.ok) {
+				article.remove();
+			} else {
+				del.disabled = false;
+				alert('删除失败，请重试');
+			}
+		});
+		head.append(del);
+		article.append(head);
+
+		if (entry.title) article.append(makeEl('h2', 'entry-title', entry.title));
+		if (entry.body) article.append(makeEl('p', 'entry-body', entry.body));
+
+		if (entry.photos.length > 0) {
+			const grid = makeEl('div', 'entry-photos');
+			for (const photoId of entry.photos) {
+				const link = document.createElement('a');
+				link.href = `/media/${photoId}`;
+				link.target = '_blank';
+				link.rel = 'noopener';
+				const img = document.createElement('img');
+				img.src = `/media/${photoId}`;
+				img.loading = 'lazy';
+				img.alt = '';
+				link.append(img);
+				grid.append(link);
+			}
+			article.append(grid);
+		}
+
+		return article;
+	}
+
 	function render(entries: Entry[]) {
 		if (!container) return;
 		container.replaceChildren();
@@ -62,116 +139,144 @@ import { SITE_DESCRIPTION, SITE_TITLE } from '../consts';
 			return;
 		}
 
+		// 同一天的所有记录归到一组：左边日期，右边当天两个人写下的内容。
+		const days = new Map<string, Entry[]>();
 		for (const entry of entries) {
-			const article = makeEl('article', 'entry');
+			const list = days.get(entry.entry_date) ?? [];
+			list.push(entry);
+			days.set(entry.entry_date, list);
+		}
 
-			const head = makeEl('div', 'entry-head');
-			const time = makeEl('time', 'entry-date', entry.entry_date);
-			time.setAttribute('datetime', entry.entry_date);
-			head.append(time, makeEl('span', 'entry-author', entry.author));
+		for (const [date, list] of days) {
+			list.sort((a, b) => a.id - b.id);
 
-			const del = makeEl('button', 'entry-del', '删除');
-			del.type = 'button';
-			del.addEventListener('click', async () => {
-				if (!confirm(`删除 ${entry.entry_date} 的这条记录？照片也会一起删除。`)) return;
-				del.disabled = true;
-				const res = await fetch(`/api/entries/${entry.id}`, { method: 'DELETE' });
-				if (res.ok) {
-					article.remove();
-				} else {
-					del.disabled = false;
-					alert('删除失败，请重试');
-				}
-			});
-			head.append(del);
-			article.append(head);
+			const section = makeEl('section', 'day');
+			const rail = makeEl('div', 'day-date');
+			rail.append(makeEl('span', 'day-num', String(Number(date.slice(8, 10)))));
+			rail.append(makeEl('span', 'day-meta', dateMeta(date)));
 
-			if (entry.title) article.append(makeEl('h2', 'entry-title', entry.title));
-			if (entry.body) article.append(makeEl('p', 'entry-body', entry.body));
+			const entriesBox = makeEl('div', 'day-entries');
+			for (const entry of list) entriesBox.append(renderEntry(entry));
 
-			if (entry.photos.length > 0) {
-				const grid = makeEl('div', 'entry-photos');
-				for (const photoId of entry.photos) {
-					const link = document.createElement('a');
-					link.href = `/media/${photoId}`;
-					link.target = '_blank';
-					link.rel = 'noopener';
-					const img = document.createElement('img');
-					img.src = `/media/${photoId}`;
-					img.loading = 'lazy';
-					img.alt = '';
-					link.append(img);
-					grid.append(link);
-				}
-				article.append(grid);
-			}
-
-			container.append(article);
+			section.append(rail, entriesBox);
+			container.append(section);
 		}
 	}
 
 	void load();
 </script>
 
-<style>
+<style is:global>
 	.intro {
-		padding: 2em 0 1em;
+		padding: 2.6em 0 1.4em;
 	}
 	.intro h1 {
-		font-size: 2.4em;
-		margin-bottom: 0.2em;
+		font-size: 2.2em;
+		letter-spacing: 0.04em;
+		margin-bottom: 0.25em;
 	}
 	.intro p {
 		color: rgb(var(--gray));
-		font-size: 1.05em;
+		font-size: 1em;
+		margin: 0;
 	}
 	.timeline {
+		padding-top: 0.6em;
+	}
+	.day {
+		display: grid;
+		grid-template-columns: 84px minmax(0, 1fr);
+		column-gap: 28px;
+		padding: 2.2em 0;
+		border-top: 1px solid rgb(var(--line));
+	}
+	.timeline > .day:first-child {
+		border-top: 0;
+		padding-top: 0.6em;
+	}
+	.day-date {
 		display: flex;
 		flex-direction: column;
-		gap: 2em;
-		padding-top: 1em;
+		gap: 0.35em;
+	}
+	.day-num {
+		font-family: var(--font-serif);
+		font-size: 2.6em;
+		font-weight: 700;
+		line-height: 1;
+		color: rgb(var(--black));
+		font-variant-numeric: lining-nums;
+	}
+	.day-meta {
+		font-size: 0.75em;
+		letter-spacing: 0.06em;
+		color: rgb(var(--gray));
+		white-space: nowrap;
+	}
+	.day-entries {
+		display: flex;
+		flex-direction: column;
+		gap: 1.8em;
+		min-width: 0;
 	}
 	.entry {
-		border-top: 1px solid rgb(var(--gray-light));
-		padding-top: 1.6em;
+		--author: rgb(var(--gray));
+		border-left: 2px solid var(--author);
+		padding-left: 1.1em;
+	}
+	.entry[data-author='瑶瑶'] {
+		--author: #b44e66;
+	}
+	.entry[data-author='席席'] {
+		--author: #3f5e63;
 	}
 	.entry-head {
 		display: flex;
 		align-items: center;
-		gap: 0.8em;
+		gap: 0.7em;
+		min-height: 1.4em;
 	}
-	.entry-date {
-		color: rgb(var(--black));
-		font-weight: 700;
-		font-size: 1.1em;
+	.entry-time {
+		font-family: var(--font-serif);
+		font-size: 0.85em;
+		color: rgb(var(--gray));
+		font-variant-numeric: tabular-nums;
 	}
 	.entry-author {
-		font-size: 0.8em;
-		color: var(--accent);
-		background: rgba(37, 99, 235, 0.08);
-		padding: 0.15em 0.6em;
-		border-radius: 999px;
+		display: inline-flex;
+		align-items: center;
+		gap: 0.4em;
+		font-size: 0.82em;
+		font-weight: 600;
+		color: var(--author);
+	}
+	.entry-author::before {
+		content: '';
+		width: 6px;
+		height: 6px;
+		border-radius: 50%;
+		background: currentColor;
 	}
 	.entry-del {
 		margin-left: auto;
-		border: 1px solid rgb(var(--gray-light));
-		background: #fff;
+		border: 1px solid rgb(var(--line));
+		background: transparent;
 		color: rgb(var(--gray));
-		border-radius: 6px;
+		border-radius: var(--radius);
 		padding: 0.2em 0.6em;
-		font-size: 0.8em;
+		font-size: 0.78em;
 		cursor: pointer;
 	}
 	.entry-del:hover {
-		color: #dc2626;
-		border-color: #fecaca;
+		color: var(--accent);
+		border-color: rgba(var(--blush), 35%);
 	}
 	.entry-title {
-		margin: 0.7em 0 0.2em;
-		font-size: 1.25em;
+		margin: 0.6em 0 0.2em;
+		font-size: 1.15em;
 	}
 	.entry-body {
-		margin: 0.6em 0 0;
+		margin: 0.45em 0 0;
 		white-space: pre-wrap;
 	}
 	.entry-photos {
@@ -182,9 +287,9 @@ import { SITE_DESCRIPTION, SITE_TITLE } from '../consts';
 	}
 	.entry-photos a {
 		display: block;
-		border-radius: 10px;
+		border-radius: var(--radius);
 		overflow: hidden;
-		background: rgb(var(--gray-light));
+		background: rgb(var(--line));
 	}
 	.entry-photos img {
 		display: block;
@@ -203,6 +308,35 @@ import { SITE_DESCRIPTION, SITE_TITLE } from '../consts';
 		padding: 2em 0;
 	}
 	.error {
-		color: #dc2626;
+		color: #b23e58;
+	}
+	@media (max-width: 720px) {
+		.intro {
+			padding-top: 1.8em;
+		}
+		.intro h1 {
+			font-size: 1.9em;
+		}
+		.day {
+			grid-template-columns: 1fr;
+			row-gap: 0.8em;
+			padding: 1.8em 0;
+		}
+		.day-date {
+			flex-direction: row;
+			align-items: baseline;
+			gap: 0.55em;
+		}
+		.day-num {
+			font-size: 1.9em;
+		}
+		.entry {
+			padding-left: 0.9em;
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.entry-photos img {
+			transition: none;
+		}
 	}
 </style>

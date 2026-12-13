@@ -12,8 +12,8 @@ const today = new Date();
 <style>
 	footer {
 		padding: 2em 1em 4em 1em;
-		background: linear-gradient(var(--gray-gradient)) no-repeat;
-		color: rgb(var(--gray));
+		background: transparent;
+		color: rgb(var(--ink-soft));
 		text-align: center;
 		font-size: 0.85em;
 	}
@@ -21,6 +21,9 @@ const today = new Date();
 		margin: 0.25em 0;
 	}
 	.built-with a {
-		color: rgb(var(--gray));
+		color: rgb(var(--ink-soft));
+	}
+	.built-with a:hover {
+		color: var(--accent);
 	}
 </style>

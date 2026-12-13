@@ -26,3 +26,6 @@ pnpm-debug.log*
 
 # local worker secrets
 .dev.vars
+
+# local headless Chrome preview profile
+.chrome-preview*/

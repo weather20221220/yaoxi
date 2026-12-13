@@ -1,83 +1,408 @@
 ---
-import type { ImageMetadata } from 'astro';
-import { Image } from 'astro:assets';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { SITE_TITLE } from '../consts';
-
-const modules = import.meta.glob('../assets/gallery/*.{jpg,jpeg,png,webp,avif}', {
-	eager: true,
-	import: 'default',
-}) as Record<string, ImageMetadata>;
-
-const images = Object.entries(modules)
-	.sort(([a], [b]) => a.localeCompare(b))
-	.map(([path, src]) => ({
-		src,
-		name: path.split('/').pop()?.replace(/\.[^.]+$/, '') ?? '',
-	}));
 ---
 
-<BaseLayout title={`相册 · ${SITE_TITLE}`} description="照片记录" wide>
-	<h1>相册</h1>
-	{
-		images.length === 0 ? (
-			<div class="empty">
-				<p>还没有照片。</p>
-				<p>
-					把图片放进 <code>src/assets/gallery/</code> 目录，提交后网站会自动重新构建，照片就出现在这里。
-				</p>
-			</div>
-		) : (
-			<ul class="gallery">
-				{images.map(({ src, name }) => (
-					<li>
-						<a href={src.src} target="_blank" rel="noopener">
-							<Image
-								src={src}
-								alt={name}
-								widths={[320, 640]}
-								sizes="(max-width: 720px) 45vw, 280px"
-								loading="lazy"
-							/>
-						</a>
-					</li>
-				))}
-			</ul>
-		)
-	}
+<BaseLayout title={`相册 · ${SITE_TITLE}`} description="记录里的照片" wide>
+	<section class="gallery-head">
+		<h1>相册</h1>
+		<p>日记和体检里传过的照片，都会自动收在这里。</p>
+	</section>
+
+	<div id="gallery" class="gallery-root">
+		<p class="loading">加载中…</p>
+	</div>
+
+	<dialog id="lightbox" class="lightbox" aria-label="照片预览">
+		<figure class="lightbox-figure">
+			<img id="lightbox-img" alt="" />
+			<figcaption id="lightbox-cap"></figcaption>
+		</figure>
+		<button type="button" class="lb-close" aria-label="关闭">×</button>
+		<button type="button" class="lb-nav lb-prev" aria-label="上一张">‹</button>
+		<button type="button" class="lb-nav lb-next" aria-label="下一张">›</button>
+	</dialog>
 </BaseLayout>
 
-<style>
-	h1 {
+<script>
+	interface Photo {
+		id: number;
+		entry_id: number;
+		entry_date: string;
+		author: string;
+		title: string | null;
+	}
+
+	const root = document.getElementById('gallery');
+	const dialog = document.getElementById('lightbox') as HTMLDialogElement;
+	const lbImg = document.getElementById('lightbox-img') as HTMLImageElement;
+	const lbCap = document.getElementById('lightbox-cap') as HTMLElement;
+	const lbPrev = dialog.querySelector('.lb-prev') as HTMLButtonElement;
+	const lbNext = dialog.querySelector('.lb-next') as HTMLButtonElement;
+	const lbClose = dialog.querySelector('.lb-close') as HTMLButtonElement;
+
+	let photos: Photo[] = [];
+	let current = -1;
+
+	function makeEl<K extends keyof HTMLElementTagNameMap>(
+		tag: K,
+		className?: string,
+		text?: string
+	): HTMLElementTagNameMap[K] {
+		const node = document.createElement(tag);
+		if (className) node.className = className;
+		if (text != null) node.textContent = text;
+		return node;
+	}
+
+	function dateLabel(dateStr: string): string {
+		const [year, month, day] = dateStr.split('-').map(Number);
+		return `${year}年${month}月${day}日`;
+	}
+
+	function monthLabel(dateStr: string): string {
+		const [year, month] = dateStr.split('-').map(Number);
+		return `${year}年${month}月`;
+	}
+
+	function captionFor(photo: Photo): string {
+		const base = `${dateLabel(photo.entry_date)} · ${photo.author}`;
+		return photo.title ? `${base} · ${photo.title}` : base;
+	}
+
+	function openAt(index: number) {
+		if (photos.length === 0) return;
+		current = (index + photos.length) % photos.length;
+		const photo = photos[current];
+		lbImg.src = `/media/${photo.id}`;
+		lbImg.alt = captionFor(photo);
+		lbCap.textContent = captionFor(photo);
+		dialog.classList.toggle('single', photos.length <= 1);
+		if (!dialog.open) dialog.showModal();
+	}
+
+	lbPrev.addEventListener('click', () => openAt(current - 1));
+	lbNext.addEventListener('click', () => openAt(current + 1));
+	lbClose.addEventListener('click', () => dialog.close());
+	dialog.addEventListener('click', (event) => {
+		if (event.target === dialog) dialog.close();
+	});
+	dialog.addEventListener('keydown', (event) => {
+		if (event.key === 'ArrowLeft') {
+			event.preventDefault();
+			openAt(current - 1);
+		} else if (event.key === 'ArrowRight') {
+			event.preventDefault();
+			openAt(current + 1);
+		}
+	});
+	dialog.addEventListener('close', () => {
+		lbImg.removeAttribute('src');
+		lbImg.alt = '';
+		current = -1;
+	});
+
+	function render(list: Photo[]) {
+		if (!root) return;
+		root.replaceChildren();
+		photos = list;
+
+		if (list.length === 0) {
+			const empty = makeEl('div', 'empty');
+			empty.append(
+				makeEl('p', 'empty-title', '还没有照片。'),
+				makeEl('p', 'empty-hint', '写记录或体检时加几张照片，这里就会自动出现。')
+			);
+			const link = makeEl('a', 'empty-link', '去写一条记录');
+			link.href = '/admin';
+			empty.append(link);
+			root.append(empty);
+			return;
+		}
+
+		// 按月份分组，组内保持接口返回的顺序（新记录在前）。
+		const months = new Map<string, Photo[]>();
+		list.forEach((photo) => {
+			const key = photo.entry_date.slice(0, 7);
+			const group = months.get(key) ?? [];
+			group.push(photo);
+			months.set(key, group);
+		});
+
+		for (const [, group] of months) {
+			const section = makeEl('section', 'month');
+			const head = makeEl('div', 'month-head');
+			head.append(makeEl('h2', 'month-name', monthLabel(group[0].entry_date)));
+			head.append(makeEl('span', 'month-count', `${group.length} 张`));
+
+			const grid = makeEl('div', 'photo-grid');
+			for (const photo of group) {
+				const index = list.indexOf(photo);
+				const shot = makeEl('button', 'shot');
+				shot.type = 'button';
+				shot.setAttribute('aria-label', `查看 ${captionFor(photo)} 的照片`);
+
+				const img = document.createElement('img');
+				img.src = `/media/${photo.id}`;
+				img.alt = '';
+				img.loading = 'lazy';
+				img.decoding = 'async';
+
+				shot.append(img);
+				shot.addEventListener('click', () => openAt(index));
+				grid.append(shot);
+			}
+
+			section.append(head, grid);
+			root.append(section);
+		}
+	}
+
+	async function load() {
+		if (!root) return;
+		try {
+			const res = await fetch('/api/photos', { headers: { Accept: 'application/json' } });
+			if (res.status === 401) {
+				location.href = '/login';
+				return;
+			}
+			if (!res.ok) throw new Error('bad status');
+			const data = (await res.json()) as { photos: Photo[] };
+			render(data.photos);
+		} catch {
+			root.replaceChildren(makeEl('p', 'error', '加载失败，请刷新重试。'));
+		}
+	}
+
+	void load();
+</script>
+
+<style is:global>
+	.gallery-head {
+		padding: 2.6em 0 1.4em;
+	}
+	.gallery-head h1 {
+		font-size: 2.2em;
+		letter-spacing: 0.04em;
+		margin-bottom: 0.25em;
+	}
+	.gallery-head p {
+		color: rgb(var(--gray));
+		margin: 0;
+	}
+	.gallery-root {
+		padding-bottom: 2em;
+	}
+	.month {
+		padding: 2em 0 2.4em;
+		border-top: 1px solid rgb(var(--line));
+	}
+	.gallery-root > .month:first-child {
+		border-top: 0;
+		padding-top: 0.6em;
+	}
+	.month-head {
+		display: flex;
+		align-items: baseline;
+		gap: 0.7em;
 		margin-bottom: 1em;
 	}
-	.gallery {
+	.month-name {
+		margin: 0;
+		font-size: 1.3em;
+		letter-spacing: 0.03em;
+		font-variant-numeric: lining-nums;
+	}
+	.month-count {
+		font-size: 0.8em;
+		letter-spacing: 0.04em;
+		color: rgb(var(--gray));
+	}
+	.photo-grid {
 		display: grid;
 		grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-		gap: 1rem;
-		list-style: none;
-		margin: 0;
-		padding: 0;
+		gap: 10px;
 	}
-	.gallery a {
+	.shot {
 		display: block;
+		width: 100%;
+		padding: 0;
+		border: 0;
+		border-radius: var(--radius);
 		overflow: hidden;
-		border-radius: 10px;
-		background: rgb(var(--gray-light));
+		background: rgb(var(--line));
+		cursor: zoom-in;
 	}
-	.gallery img {
+	.shot img {
 		display: block;
 		width: 100%;
 		aspect-ratio: 1 / 1;
 		object-fit: cover;
-		border-radius: 10px;
-		transition: transform 0.25s ease;
+		border-radius: 0;
+		transition: transform 0.3s ease, filter 0.3s ease;
 	}
-	.gallery a:hover img {
-		transform: scale(1.03);
+	.shot:hover img {
+		transform: scale(1.025);
+		filter: brightness(1.03);
+	}
+	.loading,
+	.error {
+		color: rgb(var(--gray));
+		padding: 2em 0;
+	}
+	.error {
+		color: #b23e58;
 	}
 	.empty {
-		padding: 3em 0;
+		padding: 3.2em 0 4em;
+	}
+	.empty-title {
+		font-family: var(--font-serif);
+		font-size: 1.2em;
+		color: rgb(var(--black));
+		margin: 0 0 0.4em;
+	}
+	.empty-hint {
 		color: rgb(var(--gray));
+		margin: 0 0 1.4em;
+	}
+	.empty-link {
+		color: var(--accent);
+	}
+
+	/* ---- 大图 ---- */
+	.lightbox {
+		position: fixed;
+		inset: 0;
+		width: 100vw;
+		height: 100vh;
+		max-width: none;
+		max-height: none;
+		margin: 0;
+		padding: 0;
+		border: 0;
+		background: rgba(22, 19, 21, 0.95);
+		color: #fdf7f8;
+		overflow: hidden;
+	}
+	.lightbox[open] {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+	}
+	.lightbox::backdrop {
+		background: rgba(22, 19, 21, 0.95);
+	}
+	.lightbox-figure {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 0.9em;
+		max-width: 100%;
+		max-height: 100%;
+		margin: 0;
+		padding: 2em 4.2em;
+		box-sizing: border-box;
+	}
+	#lightbox-img {
+		display: block;
+		max-width: min(88vw, 1200px);
+		max-height: 78vh;
+		object-fit: contain;
+		border-radius: 3px;
+		box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
+	}
+	#lightbox-cap {
+		font-size: 0.85em;
+		letter-spacing: 0.04em;
+		color: rgba(253, 247, 248, 0.72);
+		text-align: center;
+	}
+	.lb-close,
+	.lb-nav {
+		position: fixed;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		border: 1px solid rgba(253, 247, 248, 0.24);
+		background: rgba(253, 247, 248, 0.08);
+		color: #fdf7f8;
+		cursor: pointer;
+		-webkit-backdrop-filter: blur(4px);
+		backdrop-filter: blur(4px);
+	}
+	.lb-close:hover,
+	.lb-nav:hover {
+		background: rgba(253, 247, 248, 0.18);
+	}
+	.lb-close {
+		top: 14px;
+		right: 16px;
+		width: 40px;
+		height: 40px;
+		border-radius: 50%;
+		font-size: 1.5em;
+		line-height: 1;
+	}
+	.lb-nav {
+		top: 50%;
+		transform: translateY(-50%);
+		width: 44px;
+		height: 44px;
+		border-radius: 50%;
+		font-size: 1.5em;
+		line-height: 1;
+		padding-bottom: 0.1em;
+	}
+	.lb-prev {
+		left: 14px;
+	}
+	.lb-next {
+		right: 14px;
+	}
+	.lightbox.single .lb-nav {
+		display: none;
+	}
+	@media (max-width: 720px) {
+		.gallery-head {
+			padding-top: 1.8em;
+		}
+		.gallery-head h1 {
+			font-size: 1.9em;
+		}
+		.photo-grid {
+			grid-template-columns: repeat(auto-fill, minmax(105px, 1fr));
+			gap: 6px;
+		}
+		.month {
+			padding: 1.6em 0 2em;
+		}
+		.lightbox-figure {
+			padding: 4em 0.6em 1.4em;
+		}
+		#lightbox-img {
+			max-width: 96vw;
+			max-height: 74vh;
+		}
+		.lb-close {
+			top: 10px;
+			right: 10px;
+		}
+		.lb-nav {
+			width: 38px;
+			height: 38px;
+			background: rgba(22, 19, 21, 0.55);
+		}
+		.lb-prev {
+			left: 6px;
+		}
+		.lb-next {
+			right: 6px;
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.shot img {
+			transition: none;
+		}
 	}
 </style>

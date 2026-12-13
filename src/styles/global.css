@@ -5,26 +5,42 @@
  */
 
 :root {
-	--accent: #2563eb;
-	--accent-dark: #1e40af;
-	--black: 15, 18, 25;
-	--gray: 96, 115, 159;
-	--gray-light: 229, 233, 240;
-	--gray-dark: 34, 41, 57;
-	--gray-gradient: rgba(var(--gray-light), 50%), #fff;
-	--box-shadow:
-		0 2px 6px rgba(var(--gray), 25%), 0 8px 24px rgba(var(--gray), 33%),
-		0 16px 32px rgba(var(--gray), 33%);
+	/* 纸、墨、线 */
+	--paper: 253, 247, 248;
+	--ink: 43, 36, 38;
+	--ink-soft: 138, 123, 128;
+	--line: 238, 223, 227;
+
+	/* 两个人的墨色 */
+	--blush: 199, 91, 115;
+	--dai: 63, 94, 99;
+
+	/* 顶栏：胭脂色由深到浅，向下化进纸色 */
+	--cover: 244, 206, 219;
+	--cover-soft: 249, 225, 233;
+
+	--accent: #a8435a;
+	--accent-dark: #8c3348;
+	--black: 43, 36, 38;
+	--gray: 138, 123, 128;
+	--gray-light: 238, 223, 227;
+	--gray-dark: 43, 36, 38;
+
+	--font-serif:
+		'Songti SC', 'STSong', 'Noto Serif CJK SC', 'Source Han Serif SC', 'SimSun', serif;
+	--font-sans:
+		-apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei',
+		'Noto Sans SC', sans-serif;
+
+	--radius: 6px;
+	--box-shadow: 0 1px 2px rgba(43, 36, 38, 4%), 0 8px 24px rgba(43, 36, 38, 6%);
 }
 body {
-	font-family:
-		var(--font-atkinson), -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB',
-		'Microsoft YaHei', 'Noto Sans SC', sans-serif;
+	font-family: var(--font-sans);
 	margin: 0;
 	padding: 0;
 	text-align: left;
-	background: linear-gradient(var(--gray-gradient)) no-repeat;
-	background-size: 100% 600px;
+	background: rgb(var(--paper));
 	word-wrap: break-word;
 	overflow-wrap: break-word;
 	color: rgb(var(--gray-dark));
@@ -49,6 +65,9 @@ h6 {
 	margin: 0 0 0.5rem 0;
 	color: rgb(var(--black));
 	line-height: 1.2;
+	font-family: var(--font-serif);
+	font-weight: 700;
+	letter-spacing: 0.01em;
 }
 h1 {
 	font-size: 3.052em;
@@ -75,6 +94,9 @@ a {
 a:hover {
 	color: var(--accent);
 }
+::selection {
+	background: rgba(var(--blush), 18%);
+}
 p {
 	margin-bottom: 1em;
 }
@@ -94,7 +116,11 @@ table {
 img {
 	max-width: 100%;
 	height: auto;
-	border-radius: 8px;
+	border-radius: var(--radius);
+}
+:focus-visible {
+	outline: 2px solid rgb(var(--blush));
+	outline-offset: 2px;
 }
 code {
 	padding: 2px 5px;

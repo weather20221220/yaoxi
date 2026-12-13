@@ -4,20 +4,306 @@ import { SITE_TITLE } from '../consts';
 ---
 
 <BaseLayout title={`关于 · ${SITE_TITLE}`} description="关于这个网站">
-	<h1>关于</h1>
+	<div class="about-intro">
+		<h1>关于</h1>
 
-	<p>这里是 {SITE_TITLE}，一个很简单的个人站点。</p>
+		<p>{SITE_TITLE}是两个人一起记录日常的地方。</p>
 
-	<p>
-		内容用 Markdown 写在 <code>src/content/blog/</code> 里，照片放在
-		<code>src/assets/gallery/</code> 里，其余都是自动的。
-	</p>
+		<p>写下的内容按日期留在这里，传过的照片会自动收进相册。没有公开主页，也没有别人，只有我们两个人能看见。</p>
+	</div>
 
-	<p>
-		想改这段话，直接编辑 <code>src/pages/about.astro</code>。想改站名和描述，编辑
-		<code>src/consts.ts</code>。
-	</p>
+	<section class="account" id="account" aria-labelledby="account-title">
+		<div class="account-head">
+			<h2 id="account-title">账号</h2>
+			<p>修改访问密码，或者在这台设备上退出登录。</p>
+		</div>
 
-	<h2>怎么联系</h2>
-	<p>把这里换成你的邮箱、社交账号，或者删掉。</p>
+		<div class="account-actions">
+			<button type="button" id="pwd-toggle" class="account-btn" aria-expanded="false" aria-controls="pwd-form">
+				修改密码
+			</button>
+			<button type="button" id="logout" class="account-btn">退出登录</button>
+		</div>
+
+		<form id="pwd-form" hidden>
+			<label>
+				当前密码
+				<span class="pwd-wrap">
+					<input type="password" id="pwd-current" autocomplete="current-password" required />
+					<button type="button" class="pwd-eye" data-eye="pwd-current" aria-label="显示密码">
+						<svg class="eye-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z" /><circle cx="12" cy="12" r="3" /></svg>
+						<svg class="eye-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" /><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" /><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24" /><line x1="1" y1="1" x2="23" y2="23" /></svg>
+					</button>
+				</span>
+			</label>
+			<label>
+				新密码
+				<span class="pwd-wrap">
+					<input type="password" id="pwd-next" autocomplete="new-password" minlength="4" maxlength="64" required />
+					<button type="button" class="pwd-eye" data-eye="pwd-next" aria-label="显示密码">
+						<svg class="eye-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z" /><circle cx="12" cy="12" r="3" /></svg>
+						<svg class="eye-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" /><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" /><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24" /><line x1="1" y1="1" x2="23" y2="23" /></svg>
+					</button>
+				</span>
+			</label>
+			<label>
+				再输一次新密码
+				<span class="pwd-wrap">
+					<input type="password" id="pwd-confirm" autocomplete="new-password" required />
+					<button type="button" class="pwd-eye" data-eye="pwd-confirm" aria-label="显示密码">
+						<svg class="eye-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z" /><circle cx="12" cy="12" r="3" /></svg>
+						<svg class="eye-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" /><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" /><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24" /><line x1="1" y1="1" x2="23" y2="23" /></svg>
+					</button>
+				</span>
+			</label>
+			<div class="pwd-actions">
+				<button type="submit" class="pwd-save">保存新密码</button>
+				<button type="button" id="pwd-cancel" class="pwd-cancel">取消</button>
+			</div>
+			<p id="pwd-status" class="pwd-status" role="status"></p>
+		</form>
+	</section>
 </BaseLayout>
+
+<script>
+	const logoutBtn = document.getElementById('logout') as HTMLButtonElement;
+	const pwdToggle = document.getElementById('pwd-toggle') as HTMLButtonElement;
+	const pwdCancel = document.getElementById('pwd-cancel') as HTMLButtonElement;
+	const pwdForm = document.getElementById('pwd-form') as HTMLFormElement;
+	const pwdCurrent = document.getElementById('pwd-current') as HTMLInputElement;
+	const pwdNext = document.getElementById('pwd-next') as HTMLInputElement;
+	const pwdConfirm = document.getElementById('pwd-confirm') as HTMLInputElement;
+	const pwdStatus = document.getElementById('pwd-status') as HTMLParagraphElement;
+
+	logoutBtn.addEventListener('click', async () => {
+		if (!confirm('退出登录？下次需要重新输入密码。')) return;
+		await fetch('/api/logout', { method: 'POST' });
+		location.href = '/login';
+	});
+
+	function setPwdOpen(open: boolean) {
+		pwdForm.hidden = !open;
+		pwdToggle.setAttribute('aria-expanded', String(open));
+		if (!open) {
+			pwdForm.reset();
+			pwdStatus.textContent = '';
+			document.querySelectorAll<HTMLButtonElement>('.pwd-eye').forEach((btn) => {
+				const input = document.getElementById(btn.dataset.eye ?? '') as HTMLInputElement | null;
+				if (input) input.type = 'password';
+				btn.classList.remove('on');
+				btn.setAttribute('aria-label', '显示密码');
+			});
+		}
+	}
+
+	pwdToggle.addEventListener('click', () => setPwdOpen(pwdForm.hidden));
+	pwdCancel.addEventListener('click', () => setPwdOpen(false));
+
+	document.querySelectorAll<HTMLButtonElement>('button.pwd-eye').forEach((btn) => {
+		btn.addEventListener('click', () => {
+			const input = document.getElementById(btn.dataset.eye ?? '') as HTMLInputElement | null;
+			if (!input) return;
+			const show = input.type === 'password';
+			input.type = show ? 'text' : 'password';
+			btn.classList.toggle('on', show);
+			btn.setAttribute('aria-label', show ? '隐藏密码' : '显示密码');
+			input.focus();
+		});
+	});
+
+	pwdForm.addEventListener('submit', async (event) => {
+		event.preventDefault();
+		pwdStatus.textContent = '';
+		if (pwdNext.value !== pwdConfirm.value) {
+			pwdStatus.textContent = '两次输入的新密码不一致';
+			return;
+		}
+		const btn = pwdForm.querySelector('button[type="submit"]') as HTMLButtonElement;
+		btn.disabled = true;
+		try {
+			const res = await fetch('/api/password', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ current: pwdCurrent.value, next: pwdNext.value }),
+			});
+			const data = await res.json().catch(() => ({}));
+			if (!res.ok) throw new Error(data.error || '修改失败');
+			pwdForm.reset();
+			pwdStatus.textContent = '密码已更新，下次登录用新密码。';
+		} catch (err) {
+			pwdStatus.textContent = err instanceof Error ? err.message : '出错了，请重试';
+		} finally {
+			btn.disabled = false;
+		}
+	});
+</script>
+
+<style is:global>
+	.about-intro {
+		padding: 2.6em 0 1.4em;
+	}
+	.about-intro h1 {
+		font-size: 2.2em;
+		letter-spacing: 0.04em;
+		margin-bottom: 0.5em;
+	}
+	.account {
+		margin-top: 2.6em;
+		padding: 1.8em 0 2em;
+		border-top: 1px solid rgb(var(--line));
+	}
+	.account-head h2 {
+		margin: 0 0 0.35em;
+		font-size: 1.15em;
+		letter-spacing: 0.06em;
+	}
+	.account-head p {
+		margin: 0 0 1.1em;
+		color: rgb(var(--gray));
+		font-size: 0.92em;
+	}
+	.account-actions {
+		display: flex;
+		gap: 0.6em;
+		flex-wrap: wrap;
+	}
+	.account-btn {
+		border: 1px solid rgb(var(--line));
+		background: #fff;
+		color: rgb(var(--ink));
+		border-radius: var(--radius);
+		padding: 0.45em 1em;
+		font-family: inherit;
+		font-size: 0.88em;
+		cursor: pointer;
+		transition: border-color 0.18s ease, color 0.18s ease;
+	}
+	.account-btn:hover {
+		border-color: rgba(var(--blush), 35%);
+		color: var(--accent);
+	}
+	#pwd-form {
+		display: flex;
+		flex-direction: column;
+		gap: 1em;
+		max-width: 420px;
+		margin-top: 1.2em;
+		padding: 1.2em;
+		background: #fff;
+		border: 1px solid rgb(var(--line));
+		border-radius: var(--radius);
+	}
+	#pwd-form[hidden] {
+		display: none;
+	}
+	#pwd-form label {
+		display: flex;
+		flex-direction: column;
+		gap: 0.35em;
+		font-size: 0.92em;
+		color: rgb(var(--ink));
+	}
+	.pwd-wrap {
+		position: relative;
+		display: block;
+	}
+	.pwd-wrap input {
+		box-sizing: border-box;
+		width: 100%;
+		padding: 0.55em 2.6em 0.55em 0.7em;
+		border: 1px solid rgb(var(--line));
+		border-radius: var(--radius);
+		background: #fff;
+		font-family: inherit;
+		font-size: 16px;
+	}
+	.pwd-wrap input:focus {
+		outline: none;
+		border-color: rgba(var(--blush), 55%);
+		box-shadow: 0 0 0 3px rgba(var(--blush), 10%);
+	}
+	.pwd-eye {
+		position: absolute;
+		right: 0.3em;
+		top: 50%;
+		transform: translateY(-50%);
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		border: 0;
+		background: none;
+		padding: 0.4em;
+		line-height: 0;
+		color: rgb(var(--gray));
+		cursor: pointer;
+	}
+	.pwd-eye:hover {
+		color: rgb(var(--ink));
+	}
+	.pwd-eye svg {
+		width: 20px;
+		height: 20px;
+	}
+	.pwd-eye .eye-off,
+	.pwd-eye.on .eye-open {
+		display: none;
+	}
+	.pwd-eye.on .eye-off {
+		display: block;
+	}
+	.pwd-actions {
+		display: flex;
+		align-items: center;
+		gap: 0.8em;
+	}
+	.pwd-save {
+		padding: 0.55em 1.6em;
+		border: 0;
+		border-radius: var(--radius);
+		background: var(--accent);
+		color: #fff;
+		font-family: inherit;
+		font-size: 0.92em;
+		letter-spacing: 0.06em;
+		cursor: pointer;
+	}
+	.pwd-save:hover {
+		background: var(--accent-dark);
+	}
+	.pwd-save:disabled {
+		opacity: 0.6;
+		cursor: default;
+	}
+	.pwd-cancel {
+		border: 0;
+		background: none;
+		padding: 0.4em;
+		color: rgb(var(--gray));
+		font-family: inherit;
+		font-size: 0.88em;
+		cursor: pointer;
+	}
+	.pwd-cancel:hover {
+		color: var(--accent);
+	}
+	.pwd-status {
+		min-height: 1.4em;
+		margin: 0;
+		color: rgb(var(--gray));
+		font-size: 0.88em;
+	}
+	@media (max-width: 720px) {
+		.about-intro {
+			padding-top: 1.8em;
+		}
+		.about-intro h1 {
+			font-size: 1.9em;
+		}
+		.account {
+			margin-top: 2em;
+		}
+		#pwd-form {
+			max-width: none;
+		}
+	}
+</style>
